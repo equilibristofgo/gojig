@@ -55,4 +55,8 @@ func TestNewTurboDuck(t *testing.T) {
 			t.Errorf("Quack() after setting new behavior = %q, want %q", quackResult, "quack")
 		}
 	})
+
+	// <<<<<<< SEARCH
+	// Add new test functions here
+	// >>>>>>> REPLACE
 }
