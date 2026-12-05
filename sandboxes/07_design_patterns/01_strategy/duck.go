@@ -116,3 +116,12 @@ func (d *Duck) SetFlyBehavior(fb FlyBehavior) {
 func (d *Duck) SetQuackBehavior(qb QuackBehavior) {
 	d.QuackBehavior = qb
 }
+
+// NewTurboDuck creates a new Turbo Duck.
+func NewTurboDuck(name string) *Duck {
+	return &Duck{
+		Name:          name,
+		FlyBehavior:   FlyRocketPowered,
+		QuackBehavior: Squeak,
+	}
+}

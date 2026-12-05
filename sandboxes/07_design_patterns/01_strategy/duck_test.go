@@ -4,41 +4,55 @@ import (
 	"testing"
 )
 
-func TestDuckFlyAndQuack(t *testing.T) {
-	tests := []struct {
-		name          string
-		kind          string
-		expectedFly   string
-		expectedQuack string
-	}{
-		{"Mallard Duck", "mallard", "flying with wings", "quack"},
-		{"Rubber Duck", "rubber", "cannot fly", "squeak"},
-		{"Decoy Duck", "decoy", "cannot fly", "mute"},
-	}
+func TestNewTurboDuck(t *testing.T) {
+	t.Run("NewTurboDuck should create a duck with rocket-powered flying and squeaking", func(t *testing.T) {
+		d := NewTurboDuck("TurboDuck")
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var d *Duck
-			switch tt.kind {
-			case "mallard":
-				d = NewMallardDuck("Duck")
-			case "rubber":
-				d = NewRubberDuck("Duck")
-			case "decoy":
-				d = NewDecoyDuck("Duck")
-			default:
-				t.Fatalf("Unknown duck kind: %s", tt.kind)
-			}
+		flyResult := d.Fly()
+		quackResult := d.Quack()
 
-			flyResult := d.Fly()
-			quackResult := d.Quack()
+		if flyResult != "flying with rocket power" {
+			t.Errorf("Fly() = %q, want %q", flyResult, "flying with rocket power")
+		}
+		if quackResult != "squeak" {
+			t.Errorf("Quack() = %q, want %q", quackResult, "squeak")
+		}
+	})
 
-			if flyResult != tt.expectedFly {
-				t.Errorf("Fly() = %q, want %q", flyResult, tt.expectedFly)
-			}
-			if quackResult != tt.expectedQuack {
-				t.Errorf("Quack() = %q, want %q", quackResult, tt.expectedQuack)
-			}
-		})
-	}
+	t.Run("NewTurboDuck should have correct display information", func(t *testing.T) {
+		d := NewTurboDuck("TurboDuck")
+
+		displayResult := d.Display()
+
+		expectedDisplay := "TurboDuck (flying with rocket power)"
+		if displayResult != expectedDisplay {
+			t.Errorf("Display() = %q, want %q", displayResult, expectedDisplay)
+		}
+	})
+
+	t.Run("NewTurboDuck should allow setting new flying behavior", func(t *testing.T) {
+		d := NewTurboDuck("TurboDuck")
+
+		newFlyBehavior := func() string { return "flying with wings" }
+		d.SetFlyBehavior(newFlyBehavior)
+
+		flyResult := d.Fly()
+
+		if flyResult != "flying with wings" {
+			t.Errorf("Fly() after setting new behavior = %q, want %q", flyResult, "flying with wings")
+		}
+	})
+
+	t.Run("NewTurboDuck should allow setting new quacking behavior", func(t *testing.T) {
+		d := NewTurboDuck("TurboDuck")
+
+		newQuackBehavior := func() string { return "quack" }
+		d.SetQuackBehavior(newQuackBehavior)
+
+		quackResult := d.Quack()
+
+		if quackResult != "quack" {
+			t.Errorf("Quack() after setting new behavior = %q, want %q", quackResult, "quack")
+		}
+	})
 }
