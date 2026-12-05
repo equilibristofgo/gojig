@@ -1,0 +1,30 @@
+name: gojig MCP (Deterministic Go Agent Harness)
+version: 1.0.0
+schema: v1
+
+models:
+  - name: local-coder-llm
+    provider: openai
+    model: qwen2.5-coder:7b
+    apiKey: unused
+    apiBase: http://127.0.0.1:8001/v3
+    roles:
+      - chat
+      - edit
+      - apply
+    template: qwen2
+    capabilities:
+      - tool_use
+
+mcpServers:
+  - name: gojig
+    command: ./bin/gojig
+    args:
+      - "-serve-mcp"
+      - "-workspace"
+      - "./sandboxes/07_design_patterns/01_strategy"
+    env:
+      CLEF_ENDPOINT: "slm"
+      SLM_ENDPOINT: "http://127.0.0.1:8000/v3/chat/completions"
+      SLM_MODEL: "qwen2.5-coder:7b"
+      MCP_WIRE_LOG: "/tmp/gojig_mcp_wire.log"

@@ -1,0 +1,553 @@
+package mcp
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"sync"
+)
+
+// ProgressReporter is a function that reports progress during long-running tool execution
+type ProgressReporter func(progress float64, total float64, message string)
+
+type progressReporterKey struct{}
+
+// ContextWithProgressReporter attaches a progress reporter to the context
+func ContextWithProgressReporter(ctx context.Context, reporter ProgressReporter) context.Context {
+	return context.WithValue(ctx, progressReporterKey{}, reporter)
+}
+
+// GetProgressReporter retrieves the progress reporter from context, or returns a no-op reporter
+func GetProgressReporter(ctx context.Context) ProgressReporter {
+	if rep, ok := ctx.Value(progressReporterKey{}).(ProgressReporter); ok && rep != nil {
+		return rep
+	}
+	return func(progress, total float64, message string) {}
+}
+
+type WorkflowHandlers struct {
+	ImplementFn func(ctx context.Context, goal string) (string, error)
+	PlanFn      func(ctx context.Context, goal string) (string, error)
+	ApplyFn     func(ctx context.Context, planJSON string) (string, error)
+	VerifyFn    func(ctx context.Context) (string, error)
+	DebugFn     func(ctx context.Context, testName, file string, line int) (string, error)
+	DiscoverFn  func(ctx context.Context, query string, limit int) (string, error)
+	InspectFn      func(ctx context.Context, modulePath, query string, topK int) (string, error)
+	RelativeFn     func(ctx context.Context, query, targetType string, limit int) (string, error)
+	AddStyleRuleFn func(ctx context.Context, linter, ruleguardName, ruleguardPattern, ruleguardWhere, ruleguardMessage, ruleguardFile string) (string, error)
+}
+
+type Server struct {
+	workspaceDir string
+	handlers     WorkflowHandlers
+	outMu        sync.Mutex
+	out          io.Writer
+}
+
+func NewServerWithHandlers(workspaceDir string, handlers WorkflowHandlers) *Server {
+	return &Server{
+		workspaceDir: workspaceDir,
+		handlers:     handlers,
+	}
+}
+
+// Legacy constructor for backward compatibility
+func NewServer(workspaceDir string, executeFn func(ctx context.Context, goal string) (string, error)) *Server {
+	return &Server{
+		workspaceDir: workspaceDir,
+		handlers: WorkflowHandlers{
+			ImplementFn: executeFn,
+		},
+	}
+}
+
+func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) error {
+	s.outMu.Lock()
+	s.out = out
+	s.outMu.Unlock()
+
+	wireLogPath := os.Getenv("MCP_WIRE_LOG")
+	logWire := func(dir string, payload []byte) {
+		if wireLogPath == "" {
+			return
+		}
+		if f, err := os.OpenFile(wireLogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
+			_, _ = fmt.Fprintf(f, "%s %s\n", dir, string(payload))
+			_ = f.Close()
+		}
+	}
+
+	reader := bufio.NewReader(in)
+
+	for {
+		line, err := reader.ReadBytes('\n')
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+		logWire("<<<", line)
+
+		var req RPCRequest
+		if err := json.Unmarshal(line, &req); err != nil {
+			continue
+		}
+
+		resp := s.handleRequest(ctx, req)
+		if resp != nil {
+			data, err := json.Marshal(resp)
+			if err == nil {
+				logWire(">>>", data)
+				s.outMu.Lock()
+				s.out.Write(append(data, '\n'))
+				s.outMu.Unlock()
+			}
+		}
+	}
+}
+
+// SendProgress transmits real-time progress notifications to the MCP client (e.g. Continue.dev, Cursor)
+func (s *Server) SendProgress(progressToken interface{}, progress, total float64, message string) {
+	s.outMu.Lock()
+	defer s.outMu.Unlock()
+	if s.out == nil || progressToken == nil {
+		return
+	}
+
+	params := map[string]interface{}{
+		"progressToken": progressToken,
+		"progress":      progress,
+		"total":         total,
+		"message":       message,
+	}
+
+	// 1. Standard MCP notification: notifications/progress
+	notif := map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "notifications/progress",
+		"params":  params,
+	}
+	if data, err := json.Marshal(notif); err == nil {
+		_, _ = s.out.Write(append(data, '\n'))
+	}
+
+	// 2. Also emit $/progress notification for LSP/Continue clients that expect $/progress
+	lspNotif := map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "$/progress",
+		"params":  params,
+	}
+	if data, err := json.Marshal(lspNotif); err == nil {
+		_, _ = s.out.Write(append(data, '\n'))
+	}
+}
+
+func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse {
+	if req.ID == nil {
+		return nil
+	}
+
+	switch req.Method {
+	case "ping":
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]interface{}{},
+		}
+
+	case "resources/list":
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]interface{}{"resources": []interface{}{}},
+		}
+
+	case "resources/templates/list":
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]interface{}{"resourceTemplates": []interface{}{}},
+		}
+
+	case "prompts/list":
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]interface{}{"prompts": []interface{}{}},
+		}
+
+	case "initialize":
+		res := map[string]interface{}{
+			"protocolVersion": "2024-11-05",
+			"capabilities": map[string]interface{}{
+				"tools": map[string]interface{}{},
+			},
+			"serverInfo": map[string]string{
+				"name":    "go-clef-agent",
+				"version": "1.1.0",
+			},
+		}
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  res,
+		}
+
+	case "tools/list":
+		tools := []map[string]interface{}{
+			{
+				"name":        "implement_go_feature",
+				"description": "[Macro-Tool] Runs the full automated pipeline: Plan Impact -> Apply Changes -> Verify Diagnostics & Autofix.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"goal": map[string]interface{}{
+							"type":        "string",
+							"description": "The goal/feature to implement in the Go codebase",
+						},
+					},
+					"required": []string{"goal"},
+				},
+			},
+			{
+				"name":        "go_plan_impact",
+				"description": "[Phase 1: Read-Only] Uses Clef-Flash decision model and gopls LSP to inspect target symbols, files, and references without modifying any code.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"goal": map[string]interface{}{
+							"type":        "string",
+							"description": "The feature or modification to plan",
+						},
+					},
+					"required": []string{"goal"},
+				},
+			},
+			{
+				"name":        "go_apply_feature",
+				"description": "[Phase 2: Code Gen] Invokes Qwen Coder to generate and write the Go code modifications planned in Phase 1.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"plan": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional JSON string of the plan from go_plan_impact. If empty, the active plan is used.",
+						},
+					},
+				},
+			},
+			{
+				"name":        "go_verify_and_autofix",
+				"description": "[Phase 3: Verify & Heal] Uses gopls compiler diagnostics and Clef-Flash to detect broken references or tests, and triggers targeted auto-correction.",
+				"inputSchema": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+			{
+				"name":        "go_debug_snapshot",
+				"description": "[Debug / Runtime Context] Launches Delve (dlv) on tests with an ephemeral breakpoint, capturing local variables, arguments, and call stack in a single shot without blocking.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"test_name": map[string]interface{}{
+							"type":        "string",
+							"description": "The specific test name to debug (e.g. TestCreateTaskEmptyTitle).",
+						},
+						"file": map[string]interface{}{
+							"type":        "string",
+							"description": "Target source or test file path (e.g. service.go).",
+						},
+						"line": map[string]interface{}{
+							"type":        "integer",
+							"description": "Line number where the breakpoint should be set.",
+						},
+					},
+					"required": []string{"file", "line"},
+				},
+			},
+			{
+				"name":        "go_discover_package",
+				"description": "[Package Discovery] Discovers vetted open source Go libraries (Awesome-Go, GitHub, GitLab, Stdlib) for a specific capability with license and safety checks.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"query": map[string]interface{}{
+							"type":        "string",
+							"description": "The capability, domain, or library you are searching for (e.g. 'rate limiter', 'jwt authentication', 'sqlite')",
+						},
+						"limit": map[string]interface{}{
+							"type":        "integer",
+							"description": "Maximum number of library suggestions to return (default: 5)",
+						},
+					},
+					"required": []string{"query"},
+				},
+			},
+			{
+				"name":        "go_inspect_package",
+				"description": "[Level 2 AST Inspection] Ephemerally downloads a Go module, parses its AST signatures, and extracts the exact matching types/constructors for your goal.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"module_path": map[string]interface{}{
+							"type":        "string",
+							"description": "The canonical Go import/module path (e.g. 'go.uber.org/ratelimit' or 'github.com/golang-jwt/jwt/v5')",
+						},
+						"query": map[string]interface{}{
+							"type":        "string",
+							"description": "What specific capability or function you want to find inside the package (e.g. 'take token', 'parse jwt')",
+						},
+						"top_k": map[string]interface{}{
+							"type":        "integer",
+							"description": "Number of top matching exported symbols to extract (default: 3)",
+						},
+					},
+					"required": []string{"module_path", "query"},
+				},
+			},
+			{
+				"name":        "go_search_relative_code",
+				"description": "[Relative Proximity Search] Discovers functions, types, and helpers in your own workspace that share domain proximity or interact with a specific type.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"query": map[string]interface{}{
+							"type":        "string",
+							"description": "The action, utility, or logic you want to find in your workspace (e.g. 'parse date', 'save task')",
+						},
+						"target_type": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional type or struct name to scope domain proximity (e.g. 'Task', 'User')",
+						},
+						"limit": map[string]interface{}{
+							"type":        "integer",
+							"description": "Maximum number of relative symbols to return (default: 5)",
+						},
+					},
+					"required": []string{"query"},
+				},
+			},
+			{
+				"name":        "go_add_style_rule",
+				"description": "[Style Harness] Adds a deterministic coding-style rule to .golangci.yml (standard linter) and/or .clef/rules.go (custom ruleguard AST rule) so future generations enforce it automatically.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"linter": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional standard golangci-lint linter name to enable (e.g. 'errorlint', 'revive', 'bodyclose')",
+						},
+						"ruleguard_name": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional custom ruleguard function name (e.g. 'noDirectTimeNow')",
+						},
+						"ruleguard_pattern": map[string]interface{}{
+							"type":        "string",
+							"description": "Ruleguard match pattern (e.g. 'time.Now()') required when ruleguard_name is set",
+						},
+						"ruleguard_where": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional ruleguard Where(...) predicate expression (e.g. '!m.File().Name.Matches(\"_test.go$\")')",
+						},
+						"ruleguard_message": map[string]interface{}{
+							"type":        "string",
+							"description": "Diagnostic message reported when ruleguard_pattern matches",
+						},
+						"ruleguard_file": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional filename inside .clef/ (defaults to 'rules.go', e.g. 'gof_strategy.go')",
+						},
+					},
+				},
+			},
+		}
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]interface{}{"tools": tools},
+		}
+
+	case "tools/call":
+		var params struct {
+			Name      string                 `json:"name"`
+			Arguments map[string]interface{} `json:"arguments"`
+			Meta      struct {
+				ProgressToken interface{} `json:"progressToken"`
+			} `json:"_meta"`
+		}
+		paramBytes, _ := json.Marshal(req.Params)
+		_ = json.Unmarshal(paramBytes, &params)
+
+		toolCtx := ctx
+		if params.Meta.ProgressToken != nil {
+			token := params.Meta.ProgressToken
+			s.SendProgress(token, 0.05, 1.0, fmt.Sprintf("Iniciando herramienta '%s'...", params.Name))
+			reporter := func(progress, total float64, message string) {
+				s.SendProgress(token, progress, total, message)
+			}
+			toolCtx = ContextWithProgressReporter(ctx, reporter)
+		}
+
+		var output string
+		var err error
+
+		switch params.Name {
+		case "implement_go_feature":
+			goal, _ := params.Arguments["goal"].(string)
+			if s.handlers.ImplementFn != nil {
+				output, err = s.handlers.ImplementFn(toolCtx, goal)
+			} else {
+				err = fmt.Errorf("implement_go_feature handler not configured")
+			}
+
+		case "go_plan_impact":
+			goal, _ := params.Arguments["goal"].(string)
+			if s.handlers.PlanFn != nil {
+				output, err = s.handlers.PlanFn(toolCtx, goal)
+			} else {
+				err = fmt.Errorf("go_plan_impact handler not configured")
+			}
+
+		case "go_apply_feature":
+			planStr, _ := params.Arguments["plan"].(string)
+			if s.handlers.ApplyFn != nil {
+				output, err = s.handlers.ApplyFn(toolCtx, planStr)
+			} else {
+				err = fmt.Errorf("go_apply_feature handler not configured")
+			}
+
+		case "go_verify_and_autofix":
+			if s.handlers.VerifyFn != nil {
+				output, err = s.handlers.VerifyFn(toolCtx)
+			} else {
+				err = fmt.Errorf("go_verify_and_autofix handler not configured")
+			}
+
+		case "go_debug_snapshot":
+			testName, _ := params.Arguments["test_name"].(string)
+			file, _ := params.Arguments["file"].(string)
+			var line int
+			if lineVal, ok := params.Arguments["line"].(float64); ok {
+				line = int(lineVal)
+			} else if lineVal, ok := params.Arguments["line"].(int); ok {
+				line = lineVal
+			}
+
+			if s.handlers.DebugFn != nil {
+				output, err = s.handlers.DebugFn(toolCtx, testName, file, line)
+			} else {
+				err = fmt.Errorf("go_debug_snapshot handler not configured")
+			}
+
+		case "go_discover_package":
+			query, _ := params.Arguments["query"].(string)
+			limit := 5
+			if limVal, ok := params.Arguments["limit"].(float64); ok && limVal > 0 {
+				limit = int(limVal)
+			} else if limVal, ok := params.Arguments["limit"].(int); ok && limVal > 0 {
+				limit = limVal
+			}
+
+			if s.handlers.DiscoverFn != nil {
+				output, err = s.handlers.DiscoverFn(toolCtx, query, limit)
+			} else {
+				err = fmt.Errorf("go_discover_package handler not configured")
+			}
+
+		case "go_inspect_package":
+			modPath, _ := params.Arguments["module_path"].(string)
+			query, _ := params.Arguments["query"].(string)
+			topK := 3
+			if kVal, ok := params.Arguments["top_k"].(float64); ok && kVal > 0 {
+				topK = int(kVal)
+			} else if kVal, ok := params.Arguments["top_k"].(int); ok && kVal > 0 {
+				topK = kVal
+			}
+
+			if s.handlers.InspectFn != nil {
+				output, err = s.handlers.InspectFn(toolCtx, modPath, query, topK)
+			} else {
+				err = fmt.Errorf("go_inspect_package handler not configured")
+			}
+
+		case "go_search_relative_code":
+			query, _ := params.Arguments["query"].(string)
+			targetType, _ := params.Arguments["target_type"].(string)
+			limit := 5
+			if limVal, ok := params.Arguments["limit"].(float64); ok && limVal > 0 {
+				limit = int(limVal)
+			} else if limVal, ok := params.Arguments["limit"].(int); ok && limVal > 0 {
+				limit = limVal
+			}
+
+			if s.handlers.RelativeFn != nil {
+				output, err = s.handlers.RelativeFn(toolCtx, query, targetType, limit)
+			} else {
+				err = fmt.Errorf("go_search_relative_code handler not configured")
+			}
+
+		case "go_add_style_rule":
+			if s.handlers.AddStyleRuleFn == nil {
+				err = fmt.Errorf("go_add_style_rule handler not configured")
+			} else {
+				linter, _ := params.Arguments["linter"].(string)
+				rgName, _ := params.Arguments["ruleguard_name"].(string)
+				rgPattern, _ := params.Arguments["ruleguard_pattern"].(string)
+				rgWhere, _ := params.Arguments["ruleguard_where"].(string)
+				rgMsg, _ := params.Arguments["ruleguard_message"].(string)
+				rgFile, _ := params.Arguments["ruleguard_file"].(string)
+				output, err = s.handlers.AddStyleRuleFn(ctx, linter, rgName, rgPattern, rgWhere, rgMsg, rgFile)
+			}
+
+		default:
+			return &RPCResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error: &RPCError{
+					Code:    -32601,
+					Message: fmt.Sprintf("tool '%s' not found", params.Name),
+				},
+			}
+		}
+
+		if params.Meta.ProgressToken != nil && err == nil {
+			s.SendProgress(params.Meta.ProgressToken, 1.0, 1.0, fmt.Sprintf("Herramienta '%s' completada con éxito.", params.Name))
+		}
+
+		isError := false
+		if err != nil {
+			isError = true
+			output = fmt.Sprintf("Tool error: %v", err)
+		}
+
+		toolRes := map[string]interface{}{
+			"content": []map[string]string{
+				{
+					"type": "text",
+					"text": output,
+				},
+			},
+			"isError": isError,
+		}
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  toolRes,
+		}
+
+	default:
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Error: &RPCError{
+				Code:    -32601,
+				Message: fmt.Sprintf("method '%s' not found", req.Method),
+			},
+		}
+	}
+}

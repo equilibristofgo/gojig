@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "gojig": {
+      "command": "gojig",
+      "args": [
+        "-serve-mcp",
+        "-workspace",
+        "."
+      ],
+      "env": {
+        "CLEF_ENDPOINT": "slm",
+        "SLM_ENDPOINT": "http://127.0.0.1:8000/v3/chat/completions",
+        "SLM_MODEL": "qwen2.5-coder:7b"
+      },
+      "alwaysAllow": [
+        "implement_go_feature",
+        "go_add_style_rule",
+        "go_search_relative_code",
+        "go_discover_package",
+        "go_inspect_package"
+      ]
+    }
+  }
+}
+

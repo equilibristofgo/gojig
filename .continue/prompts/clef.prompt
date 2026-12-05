@@ -1,0 +1,6 @@
+name: clef
+description: "Implementa una funcionalidad o refactor en Go usando el agente Clef-Flash + gopls + Qwen"
+---
+Por favor, utiliza la herramienta `implement_go_feature` del servidor MCP `go-clef-agent` para llevar a cabo el siguiente objetivo en este workspace de Go:
+
+{{{ input }}}

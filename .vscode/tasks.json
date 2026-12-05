@@ -1,0 +1,144 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Go: Clef Smart Edit",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/gojig",
+      "args": [
+        "-workspace", "${workspaceFolder}/sandboxes/01_task_service",
+        "-goal", "${input:goalPrompt}",
+        "-trace-file", "${workspaceFolder}/traces.jsonl"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Go: Clef Human Mode (0 Qwen Tokens)",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/gojig",
+      "args": [
+        "-workspace", "${workspaceFolder}/sandboxes/01_task_service",
+        "-goal", "${input:goalPrompt}",
+        "-human",
+        "-trace-file", "${workspaceFolder}/traces.jsonl"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Go: Descubrir Librería Open Source",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/gojig",
+      "args": [
+        "-workspace", "${workspaceFolder}/sandboxes/01_task_service",
+        "-discover", "${input:discoverPrompt}"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Go: Inspeccionar Paquete AST (Nivel 2)",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/gojig",
+      "args": [
+        "-workspace", "${workspaceFolder}/sandboxes/01_task_service",
+        "-inspect-pkg", "${input:inspectPkgPrompt}",
+        "-goal", "${input:inspectGoalPrompt}"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Go: Búsqueda Relativa en Workspace",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/gojig",
+      "args": [
+        "-workspace", "${workspaceFolder}/sandboxes/01_task_service",
+        "-relative", "${input:relativePrompt}",
+        "-target-type", "${input:relativeTypePrompt}"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "IA: Estado de Servicios (.env)",
+      "type": "shell",
+      "command": "${workspaceFolder}/status_services.sh",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: Ejecutar Suite Unitaria",
+      "type": "shell",
+      "command": "go test -v ./internal/...",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": ["$go"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "goalPrompt",
+      "type": "promptString",
+      "description": "💡 ¿Qué cambio o idea quieres que implemente el agente en Go?"
+    },
+    {
+      "id": "discoverPrompt",
+      "type": "promptString",
+      "description": "🔍 ¿Qué capacidad o librería Go estás buscando? (ej: rate limiter, jwt, sqlite)"
+    },
+    {
+      "id": "inspectPkgPrompt",
+      "type": "promptString",
+      "description": "📦 Ruta de import del paquete a inspeccionar (ej: go.uber.org/ratelimit, github.com/golang-jwt/jwt/v5)"
+    },
+    {
+      "id": "inspectGoalPrompt",
+      "type": "promptString",
+      "description": "🎯 ¿Qué función o capacidad buscas dentro del paquete? (ej: take token, validate jwt)"
+    },
+    {
+      "id": "relativePrompt",
+      "type": "promptString",
+      "description": "🧭 ¿Qué lógica o utilidad buscas en tu código? (ej: create task, validate)"
+    },
+    {
+      "id": "relativeTypePrompt",
+      "type": "promptString",
+      "description": "🏷️ Tipo Go para filtrar proximidad (opcional, ej: Task, User)"
+    }
+  ]
+}

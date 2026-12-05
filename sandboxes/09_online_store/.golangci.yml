@@ -1,0 +1,11 @@
+linters:
+  disable-all: true
+  enable:
+    - errorlint
+    - revive
+    - bodyclose
+linters-settings:
+  revive:
+    rules:
+      - name: indent-error-flow
+

@@ -1,0 +1,103 @@
+[
+  {
+    "name": "golang.org/x/time/rate",
+    "import_path": "golang.org/x/time/rate",
+    "source": "stdlib",
+    "category": "Rate Limiting & Concurrency",
+    "description": "Standard official Go token bucket rate limiter implementation by the Go team.",
+    "stars": 12000,
+    "license": "BSD-3-Clause",
+    "repo_url": "https://pkg.go.dev/golang.org/x/time/rate"
+  },
+  {
+    "name": "golang.org/x/sync/errgroup",
+    "import_path": "golang.org/x/sync/errgroup",
+    "source": "stdlib",
+    "category": "Concurrency & Goroutines",
+    "description": "Provides synchronization, error propagation, and Context cancelation for groups of goroutines working on subtasks.",
+    "stars": 15000,
+    "license": "BSD-3-Clause",
+    "repo_url": "https://pkg.go.dev/golang.org/x/sync/errgroup"
+  },
+  {
+    "name": "golang.org/x/crypto/bcrypt",
+    "import_path": "golang.org/x/crypto/bcrypt",
+    "source": "stdlib",
+    "category": "Security & Cryptography",
+    "description": "Official Go implementation of the bcrypt password hashing function.",
+    "stars": 10000,
+    "license": "BSD-3-Clause",
+    "repo_url": "https://pkg.go.dev/golang.org/x/crypto/bcrypt"
+  },
+  {
+    "name": "uber-go/ratelimit",
+    "import_path": "go.uber.org/ratelimit",
+    "source": "awesome-go",
+    "category": "Rate Limiting",
+    "description": "A Golang blocking leaky-bucket rate limiter implementation by Uber.",
+    "stars": 4200,
+    "license": "MIT",
+    "repo_url": "https://github.com/uber-go/ratelimit"
+  },
+  {
+    "name": "golang-jwt/jwt",
+    "import_path": "github.com/golang-jwt/jwt/v5",
+    "source": "awesome-go",
+    "category": "Authentication & JWT",
+    "description": "Community-maintained JSON Web Tokens (JWT) implementation for Go supporting RS256, HS256, ES256 and custom claims.",
+    "stars": 7500,
+    "license": "MIT",
+    "repo_url": "https://github.com/golang-jwt/jwt"
+  },
+  {
+    "name": "google/uuid",
+    "import_path": "github.com/google/uuid",
+    "source": "awesome-go",
+    "category": "Identifiers & Utilities",
+    "description": "Generates and inspects UUIDs based on RFC 4122 and DCE 1.1: Authentication and Security Services.",
+    "stars": 6000,
+    "license": "BSD-3-Clause",
+    "repo_url": "https://github.com/google/uuid"
+  },
+  {
+    "name": "mattn/go-sqlite3",
+    "import_path": "github.com/mattn/go-sqlite3",
+    "source": "awesome-go",
+    "category": "Database & SQLite",
+    "description": "sqlite3 driver conforming to the built-in database/sql interface in Go.",
+    "stars": 8500,
+    "license": "MIT",
+    "repo_url": "https://github.com/mattn/go-sqlite3"
+  },
+  {
+    "name": "stretchr/testify",
+    "import_path": "github.com/stretchr/testify",
+    "source": "awesome-go",
+    "category": "Testing & Mocking",
+    "description": "A toolkit with common assertions and mocks that plays nicely with the standard library.",
+    "stars": 24000,
+    "license": "MIT",
+    "repo_url": "https://github.com/stretchr/testify"
+  },
+  {
+    "name": "redis/go-redis",
+    "import_path": "github.com/redis/go-redis/v9",
+    "source": "awesome-go",
+    "category": "Database & Redis",
+    "description": "Type-safe Redis client for Golang with cluster, pubsub and pipelining support.",
+    "stars": 20000,
+    "license": "BSD-2-Clause",
+    "repo_url": "https://github.com/redis/go-redis"
+  },
+  {
+    "name": "spf13/cobra",
+    "import_path": "github.com/spf13/cobra",
+    "source": "awesome-go",
+    "category": "CLI Applications",
+    "description": "A Commander for modern Go CLI interactions, powering Kubernetes kubectl, Hugo and GitHub CLI.",
+    "stars": 38000,
+    "license": "Apache-2.0",
+    "repo_url": "https://github.com/spf13/cobra"
+  }
+]
+

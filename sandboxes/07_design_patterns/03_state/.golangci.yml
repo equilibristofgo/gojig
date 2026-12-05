@@ -1,0 +1,11 @@
+linters:
+    disable-all: true
+    enable:
+        - gocritic
+linters-settings:
+    gocritic:
+        enabled-checks:
+            - ruleguard
+        settings:
+            ruleguard:
+                rules: .clef/gof_state.go
