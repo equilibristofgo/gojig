@@ -34,10 +34,13 @@ type WorkflowHandlers struct {
 	ApplyFn     func(ctx context.Context, planJSON string) (string, error)
 	VerifyFn    func(ctx context.Context) (string, error)
 	DebugFn     func(ctx context.Context, testName, file string, line int) (string, error)
-	DiscoverFn  func(ctx context.Context, query string, limit int) (string, error)
-	InspectFn      func(ctx context.Context, modulePath, query string, topK int) (string, error)
-	RelativeFn     func(ctx context.Context, query, targetType string, limit int) (string, error)
-	AddStyleRuleFn func(ctx context.Context, linter, ruleguardName, ruleguardPattern, ruleguardWhere, ruleguardMessage, ruleguardFile string) (string, error)
+	DiscoverFn         func(ctx context.Context, query string, limit int) (string, error)
+	InspectFn          func(ctx context.Context, modulePath, query string, topK int) (string, error)
+	RelativeFn         func(ctx context.Context, query, targetType string, limit int) (string, error)
+	AddStyleRuleFn     func(ctx context.Context, linter, ruleguardName, ruleguardPattern, ruleguardWhere, ruleguardMessage, ruleguardFile, canonicalExample string) (string, error)
+	LintPresetFn       func(ctx context.Context, preset string, writeConfig bool) (string, error)
+	BaselineSnapshotFn func(ctx context.Context) (string, error)
+	MineConventionsFn  func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error)
 }
 
 type Server struct {
@@ -362,6 +365,54 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 							"type":        "string",
 							"description": "Optional filename inside .clef/ (defaults to 'rules.go', e.g. 'gof_strategy.go')",
 						},
+						"canonical_example": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional relative path to a canonical exemplar file in the repo (e.g. 'alerting/provider/slack/slack.go') injected when this rule triggers",
+						},
+					},
+				},
+			},
+			{
+				"name":        "go_lint_preset",
+				"description": "[Community Linter Baseline] Configures the embedded golangci-lint community preset (minimal, standard, strict, off) for repositories without a .golangci.yml.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"preset": map[string]interface{}{
+							"type":        "string",
+							"description": "Preset name: 'minimal', 'standard', 'strict', or 'off'",
+						},
+						"write_config": map[string]interface{}{
+							"type":        "boolean",
+							"description": "If true, writes a v2 .golangci.yml file; otherwise persists to .clef/lint_preset without touching .golangci.yml",
+						},
+					},
+					"required": []string{"preset"},
+				},
+			},
+			{
+				"name":        "go_baseline_snapshot",
+				"description": "[Shrinking Baseline] Snapshots existing golangci-lint and ruleguard violations into .clef/baseline.json so legacy debt does not block pipelines while new violations are blocked and resolved entries shrink automatically.",
+				"inputSchema": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+			{
+				"name":        "go_mine_conventions",
+				"description": "[Git Convention Mining] Mines competing Go coding patterns from AST + Git history ('Git proposes, the human decides'). Optionally codifies approved proposal IDs into .clef/*.go and snapshots a shrinking baseline.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"apply_approved": map[string]interface{}{
+							"type":        "array",
+							"items":       map[string]interface{}{"type": "string"},
+							"description": "Optional list of human-approved proposal IDs to codify into .clef/mined_conventions.go (omit to only propose)",
+						},
+						"create_baseline": map[string]interface{}{
+							"type":        "boolean",
+							"description": "When apply_approved is set, also snapshot existing legacy violations into .clef/baseline.json",
+						},
 					},
 				},
 			},
@@ -501,7 +552,40 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				rgWhere, _ := params.Arguments["ruleguard_where"].(string)
 				rgMsg, _ := params.Arguments["ruleguard_message"].(string)
 				rgFile, _ := params.Arguments["ruleguard_file"].(string)
-				output, err = s.handlers.AddStyleRuleFn(ctx, linter, rgName, rgPattern, rgWhere, rgMsg, rgFile)
+				canonEx, _ := params.Arguments["canonical_example"].(string)
+				output, err = s.handlers.AddStyleRuleFn(toolCtx, linter, rgName, rgPattern, rgWhere, rgMsg, rgFile, canonEx)
+			}
+
+		case "go_lint_preset":
+			if s.handlers.LintPresetFn == nil {
+				err = fmt.Errorf("go_lint_preset handler not configured")
+			} else {
+				preset, _ := params.Arguments["preset"].(string)
+				writeCfg, _ := params.Arguments["write_config"].(bool)
+				output, err = s.handlers.LintPresetFn(toolCtx, preset, writeCfg)
+			}
+
+		case "go_baseline_snapshot":
+			if s.handlers.BaselineSnapshotFn == nil {
+				err = fmt.Errorf("go_baseline_snapshot handler not configured")
+			} else {
+				output, err = s.handlers.BaselineSnapshotFn(toolCtx)
+			}
+
+		case "go_mine_conventions":
+			if s.handlers.MineConventionsFn == nil {
+				err = fmt.Errorf("go_mine_conventions handler not configured")
+			} else {
+				var approved []string
+				if rawList, ok := params.Arguments["apply_approved"].([]interface{}); ok {
+					for _, item := range rawList {
+						if s, ok := item.(string); ok && s != "" {
+							approved = append(approved, s)
+						}
+					}
+				}
+				createBaseline, _ := params.Arguments["create_baseline"].(bool)
+				output, err = s.handlers.MineConventionsFn(toolCtx, approved, createBaseline)
 			}
 
 		default:

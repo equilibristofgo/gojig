@@ -1,0 +1,99 @@
+# gojig — Local LLM Inference Stack (llama.cpp + Vulkan)
+#
+# Quick start (Qwen 2.5 Coder 7B on Vulkan GPU — 12 GB VRAM friendly):
+#   MODELS_DIR=/path/to/gguf-models docker compose --profile vulkan-7b up -d
+#
+# Or via Makefile:
+#   make up-7b
+#   make status
+#   make down
+
+services:
+  llama-vulkan-qwen35-9b:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    container_name: gojig-qwen35-9b
+    profiles: ["vulkan-qwen35-9b"]
+    restart: unless-stopped
+    ports:
+      - "${LLAMA_PORT:-8081}:8081"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    devices:
+      - /dev/dri:/dev/dri
+    command: >
+      -m /models/${LLAMA_QWEN35_9B_MODEL:-Qwen3.5-9B-Q4_K_M.gguf}
+      --alias qwen3.5:9b
+      --host 0.0.0.0
+      --port 8081
+      --jinja
+      -fa on
+      -ctk q8_0
+      -ctv q8_0
+      --cache-reuse 256
+      -c ${LLAMA_CTX:-16384}
+      -ngl ${LLAMA_QWEN35_9B_NGL:-99}
+
+  llama-vulkan-7b:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    container_name: gojig-llama-7b
+    profiles: ["vulkan-7b"]
+    restart: unless-stopped
+    ports:
+      - "${LLAMA_PORT:-8081}:8081"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    devices:
+      - /dev/dri:/dev/dri
+    command: >
+      -m /models/${LLAMA_7B_MODEL:-qwen2.5-coder-7b-instruct-q4_k_m.gguf}
+      --alias qwen2.5-coder:7b
+      --host 0.0.0.0
+      --port 8081
+      --jinja
+      -fa on
+      -ctk q8_0
+      -ctv q8_0
+      --cache-reuse 256
+      -c ${LLAMA_CTX:-16384}
+      -ngl ${LLAMA_7B_NGL:-99}
+
+  llama-vulkan-14b:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    container_name: gojig-llama-14b
+    profiles: ["vulkan-14b"]
+    restart: unless-stopped
+    ports:
+      - "${LLAMA_PORT:-8081}:8081"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    devices:
+      - /dev/dri:/dev/dri
+    command: >
+      -m /models/${LLAMA_14B_MODEL:-qwen2.5-coder-14b-instruct-q4_k_m.gguf}
+      --alias qwen2.5-coder:14b
+      --host 0.0.0.0
+      --port 8081
+      --jinja
+      -fa on
+      -ctk q8_0
+      -ctv q8_0
+      --cache-reuse 256
+      -c ${LLAMA_CTX:-16384}
+      -ngl ${LLAMA_14B_NGL:-40}
+
+  llama-ranger-cpu:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: gojig-ranger-cpu
+    profiles: ["ranger"]
+    restart: unless-stopped
+    ports:
+      - "${RANGER_PORT:-8082}:8082"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    command: >
+      -m /models/${RANGER_MODEL:-ranger-mini-0.6b-q4_k_m.gguf}
+      --alias ranger-mini:0.6b
+      --host 0.0.0.0
+      --port 8082
+      -c 4096
+      -ngl 0

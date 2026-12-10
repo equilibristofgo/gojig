@@ -19,6 +19,7 @@ import (
 	"github.com/equilibristofgo/gojig/internal/embeddings"
 	"github.com/equilibristofgo/gojig/internal/lsp"
 	"github.com/equilibristofgo/gojig/internal/mcp"
+	"github.com/equilibristofgo/gojig/internal/metrics"
 	"github.com/equilibristofgo/gojig/internal/pkgs"
 	"github.com/equilibristofgo/gojig/internal/slm"
 )
@@ -57,6 +58,7 @@ type Orchestrator struct {
 	currentTx      *Transaction
 	humanMode      bool
 	tracePath      string
+	ruleMode       RuleInjectionMode
 }
 
 func NewOrchestrator(
@@ -80,6 +82,10 @@ func (o *Orchestrator) SetHumanMode(enabled bool) {
 
 func (o *Orchestrator) SetTracePath(path string) {
 	o.tracePath = path
+}
+
+func (o *Orchestrator) SetRuleMode(mode RuleInjectionMode) {
+	o.ruleMode = mode
 }
 
 // ---------------------------------------------------------------------------
@@ -436,14 +442,19 @@ You may output either surgical search-and-replace blocks using:
 
 OR you may output the complete updated Go code. Output ONLY valid Go code or patch blocks without markdown explanations.`
 
+	ruleSection := BuildRulePromptContext(o.workspaceDir, o.ruleMode)
+	if ruleSection != "" {
+		fmt.Printf("📜 [RULE CONTEXT (%s)] Injecting architectural rules into initial prompt (%d bytes)\n", o.ruleMode, len(ruleSection))
+	}
+
 	if plan.Action == ActionCreateNewFile {
 		userPrompt := fmt.Sprintf(`Goal:
 %s
-
+%s
 Target file: %s
 Package: main
 
-Write the complete, executable Go program. Include package main, imports, func main(), and any helper functions needed:`, plan.Goal, filepath.Base(plan.TargetFile))
+Write the complete, executable Go program. Include package main, imports, func main(), and any helper functions needed:`, plan.Goal, ruleSection, filepath.Base(plan.TargetFile))
 
 		fmt.Printf("🤖 [SLM QWEN-CODER] Generating new file: %s...\n", plan.TargetFile)
 		code, err := o.slmClient.GenerateCode(systemPrompt, userPrompt)
@@ -486,11 +497,11 @@ Write the complete, executable Go program. Include package main, imports, func m
 
 	userPromptModel := fmt.Sprintf(`Current content of %s:
 %s
-%s%s
+%s%s%s
 Goal to achieve:
 %s
 
-Update ONLY %s to satisfy the goal (do NOT output *_test.go code). Output either search-and-replace blocks or the complete updated Go code for %s:`, filepath.Base(plan.TargetFile), string(modelContent), siblingSection, testSection, plan.Goal, filepath.Base(plan.TargetFile), filepath.Base(plan.TargetFile))
+Update ONLY %s to satisfy the goal (do NOT output *_test.go code). Output either search-and-replace blocks or the complete updated Go code for %s:`, filepath.Base(plan.TargetFile), string(modelContent), siblingSection, testSection, ruleSection, plan.Goal, filepath.Base(plan.TargetFile), filepath.Base(plan.TargetFile))
 
 	fmt.Printf("🤖 [SLM QWEN-CODER] Updating %s...\n", filepath.Base(plan.TargetFile))
 	newModelCode, err := o.slmClient.GenerateCode(systemPrompt, userPromptModel)
@@ -660,6 +671,9 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 	stagnation := newStagnationTracker(2)
 
 	for round := 1; round <= maxRounds; round++ {
+		if tr := GetCurrentTrace(); tr != nil {
+			tr.VerificationRounds = round
+		}
 		progress(0.70+float64(round)*0.06, 1.0, fmt.Sprintf("Fase 3: Ronda de verificación %d/%d...", round, maxRounds))
 		fmt.Printf("\n🔁 [VERIFICATION ROUND %d/%d]\n", round, maxRounds)
 
@@ -717,8 +731,9 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		}
 		fmt.Printf("🛡️ [GO VET] Static analysis clean (0 copylocks / printf / atomic defects).\n")
 
-		// Step 1.5b: Deterministic Style Harness via 'golangci-lint' (if configured)
-		lintPassed, lintReport := RunGolangciLint(ctx, checkRootDir)
+		// Step 1.5b: Deterministic Style Harness via 'golangci-lint' (scoped to touched packages + shrinking baseline)
+		lintPkgs := PackagePatternsForFiles(checkRootDir, filesToCheck)
+		lintPassed, lintReport := RunGolangciLintForPackages(ctx, checkRootDir, lintPkgs)
 		if !lintPassed {
 			fmt.Printf("🎨 [STYLE HARNESS] Detected style/ruleguard violation:\n%s\n", lintReport)
 			lastErrorReport = fmt.Sprintf("golangci-lint style violations in round %d:\n%s", round, lintReport)
@@ -932,6 +947,11 @@ func (o *Orchestrator) repairCompilationErrors(ctx context.Context, plan *Impact
 				continue
 			}
 
+			canonicalCtx := BuildCanonicalExampleContext(o.workspaceDir, filteredDiag, 2500)
+			if canonicalCtx != "" {
+				fmt.Printf("📖 [CANONICAL EXAMPLE] Injecting real repo exemplar into repair prompt (%d bytes)\n", len(canonicalCtx))
+			}
+
 			userPromptFix := fmt.Sprintf(`File to fix: %s
 Current content:
 %s
@@ -940,7 +960,7 @@ Compiler error output:
 %s
 
 Package Context (types and functions already declared in this package):
-%s
+%s%s
 
 Goal was:
 %s
@@ -951,7 +971,7 @@ CRITICAL RULES:
 2. In data model files (such as model.go), ONLY define data structures, types, and constants (like Task, Priority). Do NOT declare services or service methods (like MemoryTaskService or its methods) in model.go!
 3. If this is a test file, ONLY call methods and functions declared in the Package Context above. Note that ListTasks is a method on svc (e.g. svc.ListTasks() or svc.ListTasks(priority)), NOT a standalone function!
 4. In Go, unused local variables cause compiler errors ("declared and not used"). Ensure every declared variable is meaningfully used in logic or assertions (do NOT blindly mask return values or errors with '_' when they should be checked).
-5. Output the complete corrected Go code for %s ONLY, without markdown fences or explanations:`, baseName, string(content), filteredDiag, otherFilesContext.String(), plan.Goal, baseName, baseName)
+5. Output the complete corrected Go code for %s ONLY, without markdown fences or explanations:`, baseName, string(content), filteredDiag, otherFilesContext.String(), canonicalCtx, plan.Goal, baseName, baseName)
 
 			fmt.Printf("🤖 [SLM QWEN-CODER] Repairing %s based on compiler feedback...\n", baseName)
 			fixedCode, err := o.slmClient.GenerateCode(systemPrompt, userPromptFix)
@@ -1310,32 +1330,45 @@ func (o *Orchestrator) RunGoal(ctx context.Context, goal string) error {
 		modeStr = "human"
 	}
 	trace := InitTrace(modeStr, goal, o.workspaceDir, o.tracePath)
+	if o.ruleMode != "" {
+		trace.RuleInjectionMode = string(o.ruleMode)
+	} else {
+		trace.RuleInjectionMode = string(RuleModeZeroToken)
+	}
+	startMetrics := metrics.DefaultTracker.GetSummary()
+	finishTrace := func(success bool, errMsg string) {
+		endMetrics := metrics.DefaultTracker.GetSummary()
+		trace.TotalPromptTokens = endMetrics.TotalPromptToks - startMetrics.TotalPromptToks
+		trace.TotalOutputTokens = endMetrics.TotalOutputToks - startMetrics.TotalOutputToks
+		trace.FirstPassSuccess = success && trace.VerificationRounds <= 1
+		_ = trace.Finish(success, errMsg)
+	}
 
 	fmt.Printf("\n🚀 [ORCHESTRATOR] Starting %s Execution for:\n   \"%s\"\n\n", strings.ToUpper(modeStr), goal)
 
 	plan, err := o.PlanImpact(ctx, goal)
 	if err != nil {
-		_ = trace.Finish(false, err.Error())
+		finishTrace(false, err.Error())
 		return err
 	}
 	trace.TargetFile = plan.TargetFile
 
 	if err := o.ApplyFeature(ctx, plan); err != nil {
-		_ = trace.Finish(false, err.Error())
+		finishTrace(false, err.Error())
 		return err
 	}
 
 	clean, report, err := o.VerifyAndAutofix(ctx, plan)
 	if err != nil {
-		_ = trace.Finish(false, err.Error())
+		finishTrace(false, err.Error())
 		return err
 	}
 	if !clean {
-		_ = trace.Finish(false, report)
+		finishTrace(false, report)
 		return fmt.Errorf("verification incomplete: %s", report)
 	}
 
-	_ = trace.Finish(true, "")
+	finishTrace(true, "")
 	return nil
 }
 

@@ -39,18 +39,23 @@ type VerificationRecord struct {
 
 // ExecutionTrace represents a complete flight recorder trace of an agent run
 type ExecutionTrace struct {
-	Timestamp      time.Time            `json:"timestamp"`
-	Mode           string               `json:"mode"` // "human", "neuro-symbolic", "vanilla"
-	Goal           string               `json:"goal"`
-	WorkspaceDir   string               `json:"workspace_dir"`
-	TargetFile     string               `json:"target_file"`
-	TopologicalDAG []string             `json:"topological_dag,omitempty"`
-	Steps          []TraceStep          `json:"steps"`
-	Verifications  []VerificationRecord `json:"verifications"`
-	TotalDuration  time.Duration        `json:"total_duration_ms"`
-	Success        bool                 `json:"success"`
-	ErrorMessage   string               `json:"error_message,omitempty"`
-	mu             sync.Mutex           `json:"-"`
+	Timestamp          time.Time            `json:"timestamp"`
+	Mode               string               `json:"mode"` // "human", "neuro-symbolic", "vanilla"
+	RuleInjectionMode  string               `json:"rule_injection_mode,omitempty"`
+	Goal               string               `json:"goal"`
+	WorkspaceDir       string               `json:"workspace_dir"`
+	TargetFile         string               `json:"target_file"`
+	TopologicalDAG     []string             `json:"topological_dag,omitempty"`
+	Steps              []TraceStep          `json:"steps"`
+	Verifications      []VerificationRecord `json:"verifications"`
+	VerificationRounds int                  `json:"verification_rounds,omitempty"`
+	FirstPassSuccess   bool                 `json:"first_pass_success,omitempty"`
+	TotalPromptTokens  int                  `json:"total_prompt_tokens,omitempty"`
+	TotalOutputTokens  int                  `json:"total_output_tokens,omitempty"`
+	TotalDuration      time.Duration        `json:"total_duration_ms"`
+	Success            bool                 `json:"success"`
+	ErrorMessage       string               `json:"error_message,omitempty"`
+	mu                 sync.Mutex           `json:"-"`
 }
 
 var currentTrace *ExecutionTrace

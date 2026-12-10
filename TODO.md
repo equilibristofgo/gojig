@@ -6,17 +6,26 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ## 🎯 Next Milestones (Part 2 — Production & Legacy Repositories)
 
-- [ ] **Embedded Community Linter Baseline (`golangci-lint`)**:
-  - Provide a curated default profile (`staticcheck`, `errcheck`, `errorlint`, `revive`, `gocritic`, `bodyclose`, `nilerr`, `gosec`) when the target repository has no `.golangci.yml`, while honoring existing team configs.
-  - Optionally expose `go_lint_preset` (`minimal`, `standard`, `strict`) via MCP.
-- [ ] **`Canonical example: <path>` in `ruleguard` (`go_add_style_rule`)**:
-  - Allow rules to point to a real exemplar file in the repository and surgically inject its skeleton when a rule triggers.
-- [ ] ***Shrinking Baseline* (`.clef/baseline.json`) for Legacy Repos**:
-  - Snapshot existing violations (`go_baseline_snapshot`) so legacy code does not block pipelines, while blocking any new violation and automatically shrinking the baseline as files are cleaned.
-- [ ] **Git Convention Mining (`go_mine_conventions`)**:
-  - Mine competing patterns from Git history (`git log` + `go/parser`) using *«Git proposes, the human decides»* to generate `.clef/*.go` rules, Red/Green tests, and baselines.
-- [ ] **A/B Telemetry Benchmark (`Zero-Token` vs. `Full DSL` vs. `Preventive One-Liner`)**:
-  - Compare total tokens, latency, and first-pass success rate across prompt strategies using `traces.jsonl`.
+- [x] **Embedded Community Linter Baseline (`golangci-lint` v2)**:
+  - Curated default profiles (`minimal`, `standard`, `strict`, `off`) in [internal/agent/lint.go](internal/agent/lint.go) when the target repository has no `.golangci.yml`, transparent v1→v2 translation for legacy configs, and package-scoped linting (`PackagePatternsForFiles`).
+  - Exposed `go_lint_preset` via MCP ([internal/mcp/server.go](internal/mcp/server.go)) and `-lint-preset` via CLI.
+- [x] **`Canonical example: <path>` in `ruleguard` (`go_add_style_rule`)**:
+  - `StyleRuleRequest.CanonicalExample` appends `Canonical example: <path>` to ruleguard `Report(...)` messages and surgically injects the real exemplar file (or AST skeleton) into the repair prompt on rule violation.
+- [x] ***Shrinking Baseline* (`.clef/baseline.json`) for Legacy Repos**:
+  - Implemented in [internal/agent/baseline.go](internal/agent/baseline.go) (`go_baseline_snapshot` / `-baseline-snapshot`): snapshots existing violations with line-shift-resilient fingerprints, blocks any new violation, and automatically shrinks `.clef/baseline.json` as files are cleaned.
+- [x] **Git Convention Mining (`go_mine_conventions`)**:
+  - Implemented in [internal/agent/mine_conventions.go](internal/agent/mine_conventions.go) (`go_mine_conventions` / `-mine-conventions`): mines competing Go patterns from AST (`go/parser`) + Git creation history (`git log --diff-filter=A`) using *«Git proposes, the human decides»* to generate `.clef/*.go` rules, canonical examples, and baselines.
+- [x] **A/B Telemetry Benchmark (`Zero-Token` vs. `Full DSL` vs. `Preventive One-Liner`)**:
+  - Implemented in [internal/agent/rule_prompt.go](internal/agent/rule_prompt.go) (`-rule-mode=zero-token|full-dsl|one-liner` and `-ab-summary <traces.jsonl>`): records prompt/output tokens, latency, rounds, and first-pass success rate per strategy.
+- [x] **Local Inference Simplification (`llama.cpp` + Vulkan Docker Compose)**:
+  - Unified [docker-compose.yml](docker-compose.yml) with profiles (`vulkan-qwen35-9b`, `vulkan-7b`, `vulkan-14b`, `ranger`) and [Makefile](Makefile) (`make up-qwen35-9b`, `make up-7b`, `make status`, `make down`).
+- [ ] **Local Model & Runtime Experiments (12 GB VRAM — Intel Arc B580)**:
+  - **`Qwen3.5-9B` (`Q4_K_M`, ~5.3 GB) — `llama.cpp` Vulkan vs. `OpenVINO/Qwen3.5-9B-int4-ov` (OVMS `2026.4+`):**
+    - Verified on `llama.cpp` Vulkan (`-ngl 99 -fa on -ctk q8_0 -ctv q8_0 --jinja`): native `finish_reason: "tool_calls"` (0 proxy needed), **114 tok/s prompt / 23 tok/s gen**.
+    - Pending head-to-head for Episode 06: benchmark `OpenVINO/Qwen3.5-9B-int4-ov` (`--enable_tool_guided_generation`, explicit `cache_size` cap in `graph.pbtxt`) vs. `llama.cpp` Vulkan on **tokens/s, VRAM/KV-cache headroom, and long-session stability**.
+  - **`Qwen3-Coder-30B-A3B-Instruct` (MoE 30B / 3.3B active):** pure XML coder tool calling with hybrid GPU+RAM offload (`-ngl 99 -ot ".ffn_.*_exps.=CPU"`, `Q4_K_M` or `UD-Q3_K_XL`) to benchmark quality vs. tokens/s against dense 9B.
+  - **`Qwen2.5-Coder-14B` (`Q4_K_M` + `-ngl 40`) & Speculative Decoding (`-md`):** compare partial layer offload stability on Vulkan vs. OVMS OpenCL `CL_OUT_OF_RESOURCES`, plus optional `0.5B`/`1.5B` draft model for Go boilerplate speedup.
+  - **CPU Micro-Evaluator (`Ranger-Mini 0.6B`, `-ngl 0`, ~400 MB RAM) & `llama-swap`:** optional 0-VRAM tool-call judge container (`--profile ranger`) and automatic on-demand model switching via `llama-swap`.
 
 ---
 
@@ -52,6 +61,27 @@ This document tracks implemented capabilities, design principles, and the priori
   - Developer-in-the-loop mode at 0 LLM tokens with full diff and telemetry logging (`traces.jsonl`).
 - [x] **📡 MCP Streaming Progress (`$/progress`) & `ovms-tool-proxy`**:
   - Real-time phase progress notifications for Continue.dev, Cursor, and Roo Code.
+
+---
+
+## 🏗️ Part 3 — Contract-First APIs, Database Verification & Dual-Audience Docs
+
+- [ ] **📜 OpenAPI Contract-First Workflow (`oapi-codegen` / `ogen` + `kin-openapi`)**:
+  - Treat `openapi.yaml` as the single source of truth: lint & breaking-change check (`vacuum` / `oasdiff`) → deterministic `go generate` (`oapi-codegen` / `ogen`) at 0 LLM tokens → let `go/types.MissingMethod` auto-generate handler stubs so the SLM only writes business logic.
+  - **Typed HTTP Test Clients & Contract Verification:** generate `ClientWithResponses` from the same `openapi.yaml` to drive `httptest.NewServer` integration tests with compile-time safety, wrapped with `kin-openapi/openapi3filter` so tests fail on any spec drift (plus optional schema-driven fuzzing).
+  - **External Service Mocks & Replay:** for external APIs consumed by the app, generate contract-validated mock servers (`httptest` implementing the external spec's `ServerInterface` or `prism`/WireMock), deterministic HTTP record/replay cassettes (`go-vcr`), and `go generate` interface mocks (`mockery` / `gomock`) so Phase 3 runs 100% offline and deterministically.
+- [ ] **🗄️ Deterministic Database Validation (`sqlc` + Ephemeral DB + SQL Linters)**:
+  - **Static / Compile-Time:** integrate `sqlc generate` & `sqlc vet` (schema-aware SQL typechecking + custom rules banning `SELECT *` or unsafe queries) plus `golangci-lint` SQL checkers (`sqlclosecheck`, `rowserrcheck`) and `ruleguard` anti-SQL-injection rules.
+  - **Runtime / Ephemeral:** verify migration roundtrips (`up` → `down` → `up`) and real query behavior against ephemeral SQLite (`t.TempDir()` / in-memory) or `testcontainers-go` (Postgres/MySQL) inside Phase 3, with optional `EXPLAIN` checks for unintended full-table scans.
+- [ ] **📚 Self-Updating Dual-Audience Documentation (Humans + LLMs)**:
+  - **Executable Living Docs (0 drift):** enforce Go `Example*()` testable docs, auto-export package DAG diagrams (`docs/architecture.mmd`) from `topological.go`, and run an AST dead-symbol/dead-path checker over `docs/`.
+  - **LLM-Ready Index (`llms.txt` / `.clef/repo-map.md`):** deterministically regenerate a token-efficient map on green commits (packages, exported interfaces, `Canonical example` pointers, and 1-line summaries of active `.clef/*.go` rules) readable by both humans and any LLM agent.
+  - **Automated "Why" (ADRs):** whenever `go_add_style_rule` or `go_mine_conventions` records a human decision, emit both the executable `.clef/*.go` rule and a concise ADR in `docs/adr/`.
+- [ ] **🔐 Security & Supply-Chain Guardrails (`govulncheck` + `gitleaks`)**:
+  - Run Go's official **`govulncheck`** (call-graph reachability analysis so it only alerts when vulnerable symbols are actually reachable) and **`gitleaks`** in Phase 3 to prevent hardcoded tokens, API keys, or secrets from ever landing in commits.
+- [ ] **⚡ Resilience & Performance Regression Guardrails (`toxiproxy` / `httptest` Fault Injection + `benchstat`)**:
+  - Inject deterministic network faults (timeouts, 503s, truncated bodies, `context.Context` cancellation) against external service mocks to verify retries, timeouts, and circuit-breaker behavior.
+  - Run targeted `go test -bench` + **`benchstat`** comparisons on hot paths to catch unexpected allocation (`allocs/op`) or latency regressions introduced by agent edits.
 
 ---
 

@@ -37,6 +37,11 @@ func main() {
 	var vanillaFlag bool
 	var humanFlag bool
 	var traceFileFlag string
+	var ruleModeFlag string
+	var lintPresetFlag string
+	var baselineSnapshotFlag bool
+	var mineConventionsFlag bool
+	var abSummaryFlag string
 	flag.StringVar(&goalFlag, "goal", "", "Goal / instruction for the agent")
 	flag.StringVar(&workspaceFlag, "workspace", "", "Path to the target Go workspace (defaults to current directory)")
 	flag.StringVar(&discoverFlag, "discover", "", "Search vetted Go libraries for a capability (e.g. -discover 'rate limiter')")
@@ -47,6 +52,11 @@ func main() {
 	flag.BoolVar(&vanillaFlag, "vanilla", false, "Run in vanilla mode (direct whole-file LLM prompt without LSP/Delve surgical context)")
 	flag.BoolVar(&humanFlag, "human", false, "Run in Human LLM mode (developer manually applies changes using surgical prompt, 0 Qwen tokens)")
 	flag.StringVar(&traceFileFlag, "trace-file", "", "Path to output JSONL execution trace for auditing human vs Qwen diffs")
+	flag.StringVar(&ruleModeFlag, "rule-mode", "zero-token", "Rule injection mode for A/B benchmarking: zero-token, full-dsl, or one-liner")
+	flag.StringVar(&lintPresetFlag, "lint-preset", "", "Set workspace community golangci-lint preset (minimal, standard, strict, off)")
+	flag.BoolVar(&baselineSnapshotFlag, "baseline-snapshot", false, "Snapshot current lint/ruleguard violations into .clef/baseline.json (shrinking baseline)")
+	flag.BoolVar(&mineConventionsFlag, "mine-conventions", false, "Mine competing Go conventions from AST + Git history and print JSON proposals")
+	flag.StringVar(&abSummaryFlag, "ab-summary", "", "Summarize an A/B benchmark JSONL trace file as a Markdown comparison table")
 	flag.Parse()
 
 	var realStdout *os.File
@@ -58,6 +68,49 @@ func main() {
 	targetWorkspace := filepath.Clean(cwd)
 	if workspaceFlag != "" {
 		targetWorkspace = filepath.Clean(workspaceFlag)
+	}
+
+	// Fast zero-LLM CLI subcommands (do not require gopls or LLM server)
+	if abSummaryFlag != "" {
+		summaries, err := agent.SummarizeTracesJSONL(abSummaryFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ A/B summary error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Print(agent.FormatABSummaryMarkdown(summaries))
+		return
+	}
+	if lintPresetFlag != "" {
+		msg, err := agent.SetLintPreset(targetWorkspace, lintPresetFlag, false)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Lint preset error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("✅", msg)
+		return
+	}
+	if baselineSnapshotFlag {
+		_, msg, err := agent.SnapshotBaseline(ctx, targetWorkspace)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Baseline snapshot error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("✅", msg)
+		return
+	}
+	if mineConventionsFlag {
+		report, err := agent.MineConventions(ctx, targetWorkspace)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Convention mining error: %v\n", err)
+			os.Exit(1)
+		}
+		out, err := agent.FormatConventionReportJSON(report)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Format error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(out)
+		return
 	}
 
 	fmt.Println("=============================================================")
@@ -113,9 +166,15 @@ func main() {
 	} else if envTrace := os.Getenv("CLEF_TRACE_FILE"); envTrace != "" {
 		orchestrator.SetTracePath(envTrace)
 	}
+	parsedRuleMode, err := agent.ParseRuleInjectionMode(ruleModeFlag)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "❌ Invalid -rule-mode: %v\n", err)
+		os.Exit(1)
+	}
+	orchestrator.SetRuleMode(parsedRuleMode)
 
 	if serveMCPFlag {
-		fmt.Fprintf(os.Stderr, "🚀 [MCP SERVER] go-clef-agent listening on stdio (workspace: %s)...\n", targetWorkspace)
+		fmt.Fprintf(os.Stderr, "🚀 [MCP SERVER] gojig listening on stdio (workspace: %s)...\n", targetWorkspace)
 		handlers := mcp.WorkflowHandlers{
 			ImplementFn: orchestrator.RunGoalWithSummary,
 			PlanFn:      orchestrator.PlanImpactJSON,
@@ -125,7 +184,7 @@ func main() {
 			DiscoverFn:  orchestrator.DiscoverPackages,
 			InspectFn:   orchestrator.InspectPackage,
 			RelativeFn:  orchestrator.SearchRelativeCode,
-			AddStyleRuleFn: func(ctx context.Context, linter, rgName, rgPattern, rgWhere, rgMsg, rgFile string) (string, error) {
+			AddStyleRuleFn: func(ctx context.Context, linter, rgName, rgPattern, rgWhere, rgMsg, rgFile, canonicalExample string) (string, error) {
 				return agent.AddStyleRule(targetWorkspace, agent.StyleRuleRequest{
 					Linter:           linter,
 					RuleguardName:    rgName,
@@ -133,7 +192,25 @@ func main() {
 					RuleguardWhere:   rgWhere,
 					RuleguardMessage: rgMsg,
 					RuleguardFile:    rgFile,
+					CanonicalExample: canonicalExample,
 				})
+			},
+			LintPresetFn: func(ctx context.Context, preset string, writeConfig bool) (string, error) {
+				return agent.SetLintPreset(targetWorkspace, preset, writeConfig)
+			},
+			BaselineSnapshotFn: func(ctx context.Context) (string, error) {
+				_, summary, err := agent.SnapshotBaseline(ctx, targetWorkspace)
+				return summary, err
+			},
+			MineConventionsFn: func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error) {
+				report, err := agent.MineConventions(ctx, targetWorkspace)
+				if err != nil {
+					return "", err
+				}
+				if len(applyApproved) > 0 {
+					return agent.ApplyConventionProposals(ctx, targetWorkspace, report, applyApproved, createBaseline)
+				}
+				return agent.FormatConventionReportJSON(report)
 			},
 		}
 		server := mcp.NewServerWithHandlers(targetWorkspace, handlers)
