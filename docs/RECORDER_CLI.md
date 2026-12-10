@@ -51,13 +51,24 @@ python3 ./cmd/record_clip.py \
   --output ./demo_full_1080p.mp4
 ```
 
+### 5. Record Phase 2 Legacy Repo Demos (`TwiN/gatus`: 3-Level Search + Git Mining + Shrinking Baseline)
+```bash
+python3 ./cmd/record_clip.py \
+  --workspace /tmp/gatus \
+  --open-file watchdog/alerting.go \
+  --action phase2 \
+  --output ./clip_gatus_phase2.mp4
+```
+
 ---
 
 ## ⚙️ CLI Options
 
 | Option | Values | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--action` | `discover`, `inspect`, `relative`, `all` | `all` | Demo workflow to record |
+| `--action` | `discover`, `inspect`, `relative`, `mine`, `baseline`, `phase2`, `all` | `all` | Demo workflow to record |
+| `--workspace` | Directory path (e.g. `/tmp/gatus`) | `gojig` root | Target Go repository to open in VS Code Web |
+| `--open-file` | Relative file path (e.g. `watchdog/alerting.go`) | `gateway.go` | Initial file opened in the editor before running commands |
 | `--query` | String (e.g. `"jwt"`) | `""` | Query for Level 1 discovery or relative search |
 | `--pkg` | Go import path (e.g. `"go.uber.org/ratelimit"`) | `""` | External package to inspect at Level 2 |
 | `--goal` | String (e.g. `"take token"`) | `""` | Capability or function to locate in the package |

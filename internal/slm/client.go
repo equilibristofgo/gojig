@@ -71,7 +71,7 @@ func (q *QwenCoderClient) GenerateCode(systemPrompt, userPrompt string) (string,
 			{Role: "user", Content: userPrompt},
 		},
 		Temperature: 0.1,
-		MaxTokens:   1024,
+		MaxTokens:   4096,
 	}
 
 	payload, err := json.Marshal(reqBody)

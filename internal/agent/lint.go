@@ -313,6 +313,10 @@ func buildPresetV2Config(linters []string) map[string]any {
 				"presets": []any{"comments"},
 			},
 		},
+		"issues": map[string]any{
+			"max-issues-per-linter": 0,
+			"max-same-issues":       0,
+		},
 	}
 }
 

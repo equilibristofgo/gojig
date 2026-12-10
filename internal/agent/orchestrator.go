@@ -88,6 +88,25 @@ func (o *Orchestrator) SetRuleMode(mode RuleInjectionMode) {
 	o.ruleMode = mode
 }
 
+// findExplicitGoFileInGoal checks if the user's goal explicitly mentions a relative .go
+// file path that exists inside workspaceDir (e.g. "watchdog/alerting.go").
+func findExplicitGoFileInGoal(workspaceDir, goal string) string {
+	for _, tok := range strings.Fields(goal) {
+		clean := strings.Trim(tok, ".,;:()[]\"'`")
+		if !strings.HasSuffix(clean, ".go") || strings.Contains(clean, "..") {
+			continue
+		}
+		cand := clean
+		if !filepath.IsAbs(cand) {
+			cand = filepath.Join(workspaceDir, filepath.FromSlash(clean))
+		}
+		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
+			return cand
+		}
+	}
+	return ""
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1: Plan & Impact Analysis (Dynamic Candidates + Clef + gopls MCP)
 // ---------------------------------------------------------------------------
@@ -97,6 +116,25 @@ func (o *Orchestrator) PlanImpact(ctx context.Context, goal string) (*ImpactPlan
 	progress(0.10, 1.0, "Fase 1: Planificando impacto con Clef-Flash...")
 
 	fmt.Printf("\n📋 [PHASE 1: PLAN IMPACT] Analyzing workspace for goal:\n   \"%s\"\n", goal)
+
+	// Fast path for large/legacy repos: if the goal explicitly names an existing .go file
+	// in the workspace (e.g. "watchdog/alerting.go"), pin TargetFile directly to avoid
+	// spurious substring matches against unrelated exported symbols across 200+ files.
+	if explicitFile := findExplicitGoFileInGoal(o.workspaceDir, goal); explicitFile != "" {
+		fmt.Printf("🎯 [NEURO-SYMBOLIC] Goal explicitly targets existing file '%s'. Scoping edit directly.\n", explicitFile)
+		plan := &ImpactPlan{
+			Goal:                goal,
+			Action:              ActionModifyExisting,
+			ActionProbabilities: map[string]float64{"modify_existing_code": 1.0, "create_new_file": 0.0, "refactor_rename": 0.0},
+			TargetFile:          explicitFile,
+			ModelFile:           explicitFile,
+			FirstFileToEdit:     explicitFile,
+			Summary:             fmt.Sprintf("Scoped modification directly to explicitly named file %s", filepath.Base(explicitFile)),
+		}
+		o.lastPlan = plan
+		progress(0.35, 1.0, fmt.Sprintf("Fase 1 completada: objetivo acotado a %s", filepath.Base(explicitFile)))
+		return plan, nil
+	}
 
 	// Step 1: Decision Model (Clef) decides if this is creating new code or modifying existing
 	symbolNames, symbolFileMap, _ := o.discoverSymbols()
@@ -480,6 +518,10 @@ Write the complete, executable Go program. Include package main, imports, func m
 	}
 
 	siblingContracts := BuildSiblingPackageContracts(plan.TargetFile)
+	const maxSiblingContractBytes = 6144
+	if len(siblingContracts) > maxSiblingContractBytes {
+		siblingContracts = siblingContracts[:maxSiblingContractBytes] + "\n// ... (sibling contracts truncated to fit local 12 GB KV-cache budget)\n"
+	}
 	siblingSection := ""
 	if siblingContracts != "" {
 		fmt.Printf("🕸️ [SIBLING CONTRACTS] Injecting imported package API skeletons into %s (%d bytes)\n",
@@ -599,14 +641,25 @@ CRITICAL RULES:
 		}
 	}
 
-	// Step 2.5: Guardrail - Check for missing interface methods across packages (go/types)
-	if missingMethods, err := CheckMissingInterfaceMethods(ctx, o.workspaceDir); err == nil && len(missingMethods) > 0 {
-		fmt.Printf("🧩 [INTERFACE GUARDRAIL] Detected %d interface contract gap(s). Generating stubs...\n", len(missingMethods))
-		for _, m := range missingMethods {
-			if m.TargetFile != "" && m.StubCode != "" {
-				targetBytes, err := os.ReadFile(m.TargetFile)
-				if err == nil {
-					appendPrompt := fmt.Sprintf(`Goal: %s
+	// Step 2.5: Guardrail - Check for missing interface methods scoped to touched packages (go/types)
+	touchedDirs := map[string]bool{filepath.Clean(filepath.Dir(plan.TargetFile)): true}
+	for _, rf := range plan.ReferencingFiles {
+		touchedDirs[filepath.Clean(filepath.Dir(rf))] = true
+	}
+	if allMissing, err := CheckMissingInterfaceMethods(ctx, o.workspaceDir); err == nil && len(allMissing) > 0 {
+		missingMethods := allMissing[:0]
+		for _, m := range allMissing {
+			if m.TargetFile != "" && touchedDirs[filepath.Clean(filepath.Dir(m.TargetFile))] {
+				missingMethods = append(missingMethods, m)
+			}
+		}
+		if len(missingMethods) > 0 && len(missingMethods) <= 10 {
+			fmt.Printf("🧩 [INTERFACE GUARDRAIL] Detected %d interface contract gap(s) in touched package(s). Generating stubs...\n", len(missingMethods))
+			for _, m := range missingMethods {
+				if m.TargetFile != "" && m.StubCode != "" {
+					targetBytes, err := os.ReadFile(m.TargetFile)
+					if err == nil {
+						appendPrompt := fmt.Sprintf(`Goal: %s
 
 Interface '%s' requires method '%s'.
 The concrete struct '*%s' is missing this method.
@@ -619,10 +672,11 @@ Exact stub needed:
 Append and implement this method stub cleanly in %s.
 Output the complete updated Go code for %s ONLY, without markdown fences:`, plan.Goal, m.InterfaceName, m.MethodName, m.ConcreteTypeName, filepath.Base(m.TargetFile), string(targetBytes), m.StubCode, filepath.Base(m.TargetFile), filepath.Base(m.TargetFile))
 
-					fmt.Printf("🤖 [SLM QWEN-CODER] Implementing missing method '%s' on %s...\n", m.MethodName, m.ConcreteTypeName)
-					if stubbedCode, err := o.slmClient.GenerateCode(systemPrompt, appendPrompt); err == nil {
-						formattedStub, _, _ := ApplyPatchOrFullCodeForFile(m.TargetFile, targetBytes, stubbedCode)
-						_ = os.WriteFile(m.TargetFile, formattedStub, 0644)
+						fmt.Printf("🤖 [SLM QWEN-CODER] Implementing missing method '%s' on %s...\n", m.MethodName, m.ConcreteTypeName)
+						if stubbedCode, err := o.slmClient.GenerateCode(systemPrompt, appendPrompt); err == nil {
+							formattedStub, _, _ := ApplyPatchOrFullCodeForFile(m.TargetFile, targetBytes, stubbedCode)
+							_ = os.WriteFile(m.TargetFile, formattedStub, 0644)
+						}
 					}
 				}
 			}
@@ -731,9 +785,9 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		}
 		fmt.Printf("🛡️ [GO VET] Static analysis clean (0 copylocks / printf / atomic defects).\n")
 
-		// Step 1.5b: Deterministic Style Harness via 'golangci-lint' (scoped to touched packages + shrinking baseline)
-		lintPkgs := PackagePatternsForFiles(checkRootDir, filesToCheck)
-		lintPassed, lintReport := RunGolangciLintForPackages(ctx, checkRootDir, lintPkgs)
+		// Step 1.5b: Deterministic Style Harness via 'golangci-lint' (scoped to touched packages + shrinking baseline at workspace root)
+		lintPkgs := PackagePatternsForFiles(o.workspaceDir, filesToCheck)
+		lintPassed, lintReport := RunGolangciLintForPackages(ctx, o.workspaceDir, lintPkgs)
 		if !lintPassed {
 			fmt.Printf("🎨 [STYLE HARNESS] Detected style/ruleguard violation:\n%s\n", lintReport)
 			lastErrorReport = fmt.Sprintf("golangci-lint style violations in round %d:\n%s", round, lintReport)

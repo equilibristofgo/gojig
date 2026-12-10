@@ -26,6 +26,7 @@ services:
       --host 0.0.0.0
       --port 8081
       --jinja
+      --reasoning-budget 0
       -fa on
       -ctk q8_0
       -ctv q8_0
@@ -50,6 +51,7 @@ services:
       --host 0.0.0.0
       --port 8081
       --jinja
+      --reasoning-budget 0
       -fa on
       -ctk q8_0
       -ctv q8_0
@@ -74,6 +76,7 @@ services:
       --host 0.0.0.0
       --port 8081
       --jinja
+      --reasoning-budget 0
       -fa on
       -ctk q8_0
       -ctv q8_0
