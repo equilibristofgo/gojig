@@ -217,9 +217,9 @@ func collectRawLintDiagnostics(ctx context.Context, targetDir string, pkgPattern
 			if isV2 {
 				if translated, err := maybeTranslateV1ConfigToTempV2(configPath); err == nil && translated != "" {
 					tmpCfgPath = translated
-					args = append(args, "run", "-c", tmpCfgPath, "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
+					args = append(args, "run", "-c", tmpCfgPath, "--path-mode=abs", "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
 				} else {
-					args = append(args, "run", "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
+					args = append(args, "run", "--path-mode=abs", "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
 				}
 			} else {
 				args = append(args, "run")
@@ -233,7 +233,7 @@ func collectRawLintDiagnostics(ctx context.Context, targetDir string, pkgPattern
 					tmpCfgPath = cfgFile
 					args = append(args, "run", "-c", tmpCfgPath)
 					if isV2 {
-						args = append(args, "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
+						args = append(args, "--path-mode=abs", "--show-stats=false", "--output.text.colors=false", "--output.text.print-issued-lines=false")
 					}
 				}
 			}

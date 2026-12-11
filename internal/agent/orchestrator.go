@@ -641,15 +641,15 @@ CRITICAL RULES:
 		}
 	}
 
-	// Step 2.5: Guardrail - Check for missing interface methods scoped to touched packages (go/types)
-	touchedDirs := map[string]bool{filepath.Clean(filepath.Dir(plan.TargetFile)): true}
+	// Step 2.5: Guardrail - Check for missing interface methods scoped strictly to edited files (go/types)
+	touchedFiles := map[string]bool{filepath.Clean(plan.TargetFile): true}
 	for _, rf := range plan.ReferencingFiles {
-		touchedDirs[filepath.Clean(filepath.Dir(rf))] = true
+		touchedFiles[filepath.Clean(rf)] = true
 	}
 	if allMissing, err := CheckMissingInterfaceMethods(ctx, o.workspaceDir); err == nil && len(allMissing) > 0 {
 		missingMethods := allMissing[:0]
 		for _, m := range allMissing {
-			if m.TargetFile != "" && touchedDirs[filepath.Clean(filepath.Dir(m.TargetFile))] {
+			if m.TargetFile != "" && touchedFiles[filepath.Clean(m.TargetFile)] {
 				missingMethods = append(missingMethods, m)
 			}
 		}
