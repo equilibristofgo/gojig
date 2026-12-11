@@ -66,6 +66,8 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ## 🏗️ Part 3 — Contract-First APIs, Database Verification & Dual-Audience Docs
 
+- [ ] **🚀 Automated Verified Open-Source PR Generator (`go_prepare_pr`)**:
+  - Turn verified `gojig` fixes on real open-source Go repositories (e.g. `nilerr` `sql.ErrNoRows` bug or lone `log.Printf` in `TwiN/gatus`) into clean, human-reviewed Pull Requests: dedicated branch, minimal atomic diff, 100% `go test -race` + linter pass, auto-generated PR description with evidence, and mandatory human sign-off before pushing (zero AI-slop PRs).
 - [ ] **📜 OpenAPI Contract-First Workflow (`oapi-codegen` / `ogen` + `kin-openapi`)**:
   - Treat `openapi.yaml` as the single source of truth: lint & breaking-change check (`vacuum` / `oasdiff`) → deterministic `go generate` (`oapi-codegen` / `ogen`) at 0 LLM tokens → let `go/types.MissingMethod` auto-generate handler stubs so the SLM only writes business logic.
   - **Typed HTTP Test Clients & Contract Verification:** generate `ClientWithResponses` from the same `openapi.yaml` to drive `httptest.NewServer` integration tests with compile-time safety, wrapped with `kin-openapi/openapi3filter` so tests fail on any spec drift (plus optional schema-driven fuzzing).

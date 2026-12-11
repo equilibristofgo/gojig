@@ -115,8 +115,10 @@ def record_clip(
     print(f"🎬 Iniciando grabación 1080p para acción '{action}' en {target_ws}...")
 
     with sync_playwright() as p:
+        exe = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
         browser = p.chromium.launch(
             headless=headless,
+            executable_path=exe,
             args=[
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
