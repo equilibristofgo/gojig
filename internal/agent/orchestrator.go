@@ -1599,7 +1599,8 @@ func (o *Orchestrator) ApplyFeatureFromPlan(ctx context.Context, planJSON string
 func (o *Orchestrator) VerifyAndAutofixSummary(ctx context.Context) (string, error) {
 	plan := o.lastPlan
 	if plan == nil {
-		return "", fmt.Errorf("no active plan found; please run go_plan_impact first")
+		clean, report := o.verifyWorkspaceDeterministic(ctx)
+		return fmt.Sprintf("Clean: %v. Report:\n%s", clean, report), nil
 	}
 
 	clean, report, err := o.VerifyAndAutofix(ctx, plan)
@@ -1607,6 +1608,79 @@ func (o *Orchestrator) VerifyAndAutofixSummary(ctx context.Context) (string, err
 		return "", err
 	}
 	return fmt.Sprintf("Clean: %v. Report: %s", clean, report), nil
+}
+
+// verifyWorkspaceDeterministic runs 0-token workspace verification (go build, go vet, ruleguard, go test -race -timeout 20s)
+// with HATEOAS compact output (STATUS + surgical ±5-line SNIPPETs + NEXT_STEP) so small local SLMs chain autofix loops cleanly.
+func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, string) {
+	var sections []string
+	var failDiag strings.Builder
+	allClean := true
+	firstFailedStep := ""
+
+	runStep := func(name string, bin string, args ...string) bool {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = o.workspaceDir
+		out, err := cmd.CombinedOutput()
+		trimmed := strings.TrimSpace(string(out))
+		if err != nil {
+			allClean = false
+			if firstFailedStep == "" {
+				firstFailedStep = name
+			}
+			if trimmed == "" {
+				trimmed = err.Error()
+			}
+			// Keep deadlock/stack traces compact for small context windows
+			if len(trimmed) > 2200 {
+				trimmed = trimmed[:2200] + "\n... [truncated for compact context]"
+			}
+			sections = append(sections, fmt.Sprintf("❌ [%s] FAILED:\n%s", name, trimmed))
+			failDiag.WriteString(trimmed)
+			failDiag.WriteString("\n")
+			return false
+		}
+		if trimmed == "" {
+			sections = append(sections, fmt.Sprintf("✅ [%s] PASS", name))
+		} else {
+			sections = append(sections, fmt.Sprintf("✅ [%s] PASS:\n%s", name, trimmed))
+		}
+		return true
+	}
+
+	if !runStep("go build", "go", "build", "./...") {
+		snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3)
+		if snippets != "" {
+			sections = append(sections, snippets)
+		}
+		sections = append(sections, buildVerifyNextStep(false, firstFailedStep, failDiag.String()))
+		return false, strings.Join(sections, "\n\n")
+	}
+	runStep("go vet", "go", "vet", "./...")
+
+	if ruleFiles, err := filepath.Glob(filepath.Join(o.workspaceDir, ".clef", "*.go")); err == nil && len(ruleFiles) > 0 {
+		if _, err := exec.LookPath("ruleguard"); err == nil {
+			var relRules []string
+			for _, rf := range ruleFiles {
+				if rel, rerr := filepath.Rel(o.workspaceDir, rf); rerr == nil {
+					relRules = append(relRules, rel)
+				}
+			}
+			runStep("ruleguard", "ruleguard", "-rules", strings.Join(relRules, ","), "./...")
+		}
+	}
+
+	// -timeout 20s fails fast on sync.Mutex / channel deadlocks instead of hanging IDE MCP clients (60s timeout)
+	runStep("go test -race", "go", "test", "-race", "-count=1", "-timeout", "20s", "./...")
+
+	if !allClean {
+		if snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3); snippets != "" {
+			sections = append(sections, snippets)
+		}
+	}
+	fullReport := strings.Join(sections, "\n\n")
+	sections = append(sections, buildVerifyNextStep(allClean, firstFailedStep, fullReport))
+	return allClean, strings.Join(sections, "\n\n")
 }
 
 func (o *Orchestrator) discoverSymbols() ([]string, map[string]string, error) {

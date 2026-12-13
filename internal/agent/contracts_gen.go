@@ -137,6 +137,7 @@ func GenerateContracts(ctx context.Context, workspaceDir string, enforceRules bo
 	}
 
 	// 3. Optional ruleguard walls forcing YAML/SQL-first edits (.clef/contract_first.go)
+	//    and blocking hollow 9B LLM shortcuts (.clef/anti_stubs.go)
 	if enforceRules && (hasOpenAPI || hasSQLC) {
 		rulePath, err := writeContractFirstRules(absRoot, hasOpenAPI, hasSQLC)
 		if err != nil {
@@ -149,6 +150,14 @@ func GenerateContracts(ctx context.Context, workspaceDir string, enforceRules bo
 			Spec:   rulePath,
 			Detail: "Wrote contract-first ruleguard walls forcing API/SQL changes through openapi.yaml and queries.sql",
 		})
+		if antiStubPath, aerr := WriteAntiStubRules(absRoot); aerr == nil {
+			report.Steps = append(report.Steps, ContractGenStep{
+				Kind:   "ruleguard",
+				Status: "generated",
+				Spec:   antiStubPath,
+				Detail: "Wrote anti-stub ruleguard walls blocking empty methods and swallowed '_, _ =' error assignments",
+			})
+		}
 	}
 
 	return report, nil
@@ -201,7 +210,7 @@ func writeContractFirstRules(absRoot string, hasOpenAPI, hasSQLC bool) (string, 
 	if hasSQLC {
 		sb.WriteString("// sqlcFirstQueries forces SQL queries to be defined in queries.sql and generated via sqlc.\n")
 		sb.WriteString("func sqlcFirstQueries(m dsl.Matcher) {\n")
-		sb.WriteString("\tm.Match(`$db.Query($*_)`, `$db.QueryContext($*_)`, `$db.Exec($*_)`, `$db.ExecContext($*_)`).\n")
+		sb.WriteString("\tm.Match(`$db.Query($*_)`, `$db.QueryContext($*_)`, `$db.QueryRow($*_)`, `$db.QueryRowContext($*_)`, `$db.Exec($*_)`, `$db.ExecContext($*_)`).\n")
 		sb.WriteString("\t\tWhere(!m.File().Name.Matches(`\\.sql\\.go$|_test\\.go$`)).\n")
 		sb.WriteString("\t\tReport(`contract-first SQL: add a named query in queries.sql and run sqlc generate (go_generate_contracts) instead of raw database/sql calls`)\n")
 		sb.WriteString("}\n")
@@ -209,6 +218,40 @@ func writeContractFirstRules(absRoot string, hasOpenAPI, hasSQLC bool) (string, 
 
 	rel := ".clef/contract_first.go"
 	if err := os.WriteFile(filepath.Join(absRoot, rel), []byte(sb.String()), 0o644); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
+// WriteAntiStubRules writes .clef/anti_stubs.go ruleguard walls that block common local-SLM shortcuts
+// (empty hollow production methods and swallowing multi-return errors with '_, _ =').
+func WriteAntiStubRules(absRoot string) (string, error) {
+	clefDir := filepath.Join(absRoot, ".clef")
+	if err := os.MkdirAll(clefDir, 0o755); err != nil {
+		return "", err
+	}
+	content := `//go:build ruleguard
+
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+// noSwallowedMultiAssign blocks silencing both value and error via "_, _ = fn(...)".
+func noSwallowedMultiAssign(m dsl.Matcher) {
+	m.Match(` + "`_, _ = $fn($*_)`" + `).
+		Where(!m.File().Name.Matches(` + "`_test\\.go$`" + `)).
+		Report(` + "`anti-stub: do not silence return values/errors with '_, _ = $fn(...)'; handle or return the error explicitly`" + `)
+}
+
+// noEmptyProdMethod blocks hollow/stub methods with empty bodies in production packages.
+func noEmptyProdMethod(m dsl.Matcher) {
+	m.Match(` + "`func ($r $t) $name($*_) {}`" + `).
+		Where(!m.File().Name.Matches(` + "`_test\\.go$`" + `)).
+		Report(` + "`anti-stub: method $name has an empty body; inject the real port/dependency instead of leaving a hollow stub`" + `)
+}
+`
+	rel := ".clef/anti_stubs.go"
+	if err := os.WriteFile(filepath.Join(absRoot, rel), []byte(content), 0o644); err != nil {
 		return "", err
 	}
 	return rel, nil

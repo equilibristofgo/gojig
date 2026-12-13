@@ -35,6 +35,7 @@ func main() {
 	var relativeFlag string
 	var targetTypeFlag string
 	var serveMCPFlag bool
+	var mcpPhaseFlag string
 	var vanillaFlag bool
 	var humanFlag bool
 	var traceFileFlag string
@@ -65,6 +66,7 @@ func main() {
 	flag.StringVar(&relativeFlag, "relative", "", "Level 0 workspace search: find domain-proximate functions/types in your repo (embeddings or BM25/trigram)")
 	flag.StringVar(&targetTypeFlag, "target-type", "", "Optional Go struct/interface name to scope -relative proximity search (e.g. 'Task', 'AlertProvider')")
 	flag.BoolVar(&serveMCPFlag, "serve-mcp", false, "Run gojig as a JSON-RPC MCP stdio server for Continue.dev, Cursor, Roo Code, or other AI agents")
+	flag.StringVar(&mcpPhaseFlag, "mcp-phase", "", "Optional initial MCP tool phase to save context tokens: 'design', 'build', 'delivery', or 'all' (overrides GOJIG_MCP_PHASE)")
 	flag.BoolVar(&vanillaFlag, "vanilla", false, "Benchmark baseline: direct whole-file LLM prompt without gopls, Delve, or deterministic guardrails")
 	flag.BoolVar(&humanFlag, "human", false, "Human-in-the-loop mode: generates surgical prompt file so the developer edits manually at 0 LLM tokens")
 	flag.StringVar(&traceFileFlag, "trace-file", "", "Path to append JSONL execution traces (tokens, latency, rounds, diffs) for auditing and A/B benchmarks")
@@ -93,6 +95,9 @@ func main() {
 	flag.Parse()
 
 	var realStdout *os.File
+	if mcpPhaseFlag != "" {
+		_ = os.Setenv("GOJIG_MCP_PHASE", mcpPhaseFlag)
+	}
 	if serveMCPFlag {
 		realStdout = os.Stdout
 		os.Stdout = os.Stderr
@@ -339,6 +344,9 @@ func main() {
 	}
 	orchestrator.SetRuleMode(parsedRuleMode)
 
+	if mcpPhaseFlag != "" {
+		_ = os.Setenv("GOJIG_MCP_PHASE", mcpPhaseFlag)
+	}
 	if serveMCPFlag {
 		fmt.Fprintf(os.Stderr, "🚀 [MCP SERVER] gojig listening on stdio (workspace: %s)...\n", targetWorkspace)
 		handlers := mcp.WorkflowHandlers{
@@ -508,7 +516,7 @@ func printCLIUsage() {
 	}{
 		{
 			title: "Core & MCP Server",
-			names: []string{"workspace", "goal", "serve-mcp", "init", "human", "vanilla"},
+			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "human", "vanilla"},
 		},
 		{
 			title: "Live Introspection & Visual Docs (0 LLM tokens)",
@@ -580,6 +588,7 @@ func printCLIUsage() {
 	fmt.Fprintln(out, "  CLEF_ENDPOINT                Optional dedicated decision router endpoint ('slm' or empty uses primary SLM)")
 	fmt.Fprintln(out, "  CLEF_TRACE_FILE              Default path for JSONL flight recorder traces (overridden by -trace-file)")
 	fmt.Fprintln(out, "  MCP_WIRE_LOG                 Optional file path to log raw MCP JSON-RPC stdio traffic")
+	fmt.Fprintln(out, "  GOJIG_MCP_PHASE              Initial dynamic MCP tool phase: design | build | delivery | all (saves ~70% schema tokens)")
 	fmt.Fprintln(out, "")
 
 	fmt.Fprintln(out, "Examples:")

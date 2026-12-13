@@ -1069,11 +1069,37 @@
             <span class="tool-chip">implement_go_feature</span>
           
         </div>
-        <div class="playbook-why">Generates ServerInterface, DTOs, and type-safe SQL Querier at 0 tokens from openapi.yaml and queries.sql, and installs .clef/contract_first.go walls so the LLM edits specs instead of boilerplate.</div>
+        <div class="playbook-why">Generates ServerInterface, DTOs, and type-safe SQL Querier at 0 tokens from openapi.yaml and queries.sql, and installs .clef/contract_first.go &#43; .clef/anti_stubs.go walls so the LLM edits specs instead of boilerplate or hollow stubs.</div>
         
         <div class="playbook-examples">
           <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -init -workspace /path/to/repo &amp;&amp; ./bin/gojig -generate-contracts -enforce-contract-rules -workspace /path/to/repo</div>
           <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_init_workspace() -&gt; go_generate_contracts(enforce_rules=true) -&gt; implement_go_feature(goal=&#34;Implement new handler method&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">11. Natural-language low-VRAM workflow (12 GB GPU, 1 file per turn)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_guide</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_set_phase</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_verify_and_autofix</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_audit_contracts</span>
+          
+        </div>
+        <div class="playbook-why">Cuts MCP schema overhead from 21 tools to 6 per phase (~65% token savings), embeds surgical ±5-line snippets &#43; HATEOAS NEXT_STEP in every failure, and catches deadlocks in 20s via -race -timeout 20s.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -serve-mcp -mcp-phase build -workspace /path/to/repo</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_guide(intent=&#34;implementar orquestador de sagas&#34;) -&gt; edit 1 file -&gt; go_verify_and_autofix() -&gt; go_audit_contracts()</div>
         </div>
         
       </div>

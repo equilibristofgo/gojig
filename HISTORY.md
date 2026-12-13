@@ -99,6 +99,15 @@ Closing the trilogy with inversion-of-control living documentation and zero-toke
 
 ---
 
+## Phase 10 — Live 9B Hardening (v2): Dynamic MCP Phases, HATEOAS Snippets & Anti-Stub Walls
+Stress-testing `sandboxes/10_sagas` end-to-end with **only local `qwen3.5:9b`** (Intel Arc B580 12 GB VRAM) inside Continue.dev + `ovms-tool-proxy` revealed four real-world small-model bottlenecks that drove a direct v2 upgrade:
+* **Dynamic Phase-Aware MCP Router & Natural-Language `go_guide` (`internal/mcp/server.go`, `internal/mcp/phases.go`)**: exposing all 21 MCP tools alongside Continue's built-in tools consumed `5,762` prompt tokens before the first user word. Added `go_set_phase` (`design` | `build` | `delivery` | `all`), `-mcp-phase` / `GOJIG_MCP_PHASE`, `notifications/tools/list_changed`, 4 MCP Prompts (`prompts/list` + `prompts/get`), and 0-token natural-language `go_guide(intent)` — cutting live Continue prompt tokens from **`5,762` → `4,139` (−1,623 tokens/turn, 64.5% schema reduction)**.
+* **HATEOAS Verification & Fast Deadlock Detection (`internal/agent/verify_hateoas.go`, `internal/agent/orchestrator.go`)**: `go_verify_and_autofix` now works directly after IDE edits without a prior `go_plan_impact`, runs `go test -race -count=1 -timeout 20s` (catching `sync.Mutex` deadlocks fast instead of hanging Continue's 60 s MCP timeout), embeds surgical **`SNIPPET ±5 lines`** with `>>` markers around every failing diagnostic (**0 `read_file` calls** needed in live A/B proof), and appends `STATUS` + `NEXT_STEP` directives.
+* **Anti-Stub & QueryRow Guardrails (`internal/agent/contracts_gen.go`)**: added `QueryRow`/`QueryRowContext` to `.clef/contract_first.go` and created `.clef/anti_stubs.go` (`noEmptyProdMethod`, `noSwallowedMultiAssign`) blocking common 9B shortcuts (`publish(...) {}` and `_, _ = fn(...)`) at 0 tokens.
+* **Observability & 12 GB VRAM Slot Tuning (`cmd/ovms-tool-proxy/main.go`, `docker-compose.yml`, `internal/slm/client.go`, `sandboxes/10_sagas/proxy_mcp_inspector.html`)**: added `-log-bodies` and native SSE `tool_calls` forwarding to `ovms-tool-proxy` (documented in `README.md` as optional for observability/legacy OVMS), added `SLM_DISABLE_THINKING=1`, pinned `-np 1` + `:8081/health` healthcheck in `docker-compose.yml` (giving the full 16k context window to the active slot), and archived the live captured `proxy_mcp_inspector.html` inside `sandboxes/10_sagas/`.
+
+---
+
 ## Next Horizon (Post-Trilogy Extensions)
 1. **Ephemeral DB & Network Fault Injection**: `testcontainers-go` migration roundtrips (`up → down → up`) and `toxiproxy` fault injection in Phase 3.
 2. **Interactive Clarification & MCP Resources**: pause on low router confidence and expose `workspace://diagnostics` / `workspace://symbols`.

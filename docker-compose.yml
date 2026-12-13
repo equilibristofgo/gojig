@@ -31,8 +31,15 @@ services:
       -ctk q8_0
       -ctv q8_0
       --cache-reuse 256
+      -np ${LLAMA_PARALLEL:-1}
       -c ${LLAMA_CTX:-16384}
       -ngl ${LLAMA_QWEN35_9B_NGL:-99}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   llama-vulkan-7b:
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan

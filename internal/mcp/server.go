@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -55,12 +56,99 @@ type Server struct {
 	handlers     WorkflowHandlers
 	outMu        sync.Mutex
 	out          io.Writer
+	phaseMu      sync.RWMutex
+	activePhase  string
+}
+
+func normalizePhase(p string) string {
+	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "design", "contracts", "discover":
+		return "design"
+	case "build", "implement", "verify", "code", "test":
+		return "build"
+	case "delivery", "deliver", "docs", "pr", "ship":
+		return "delivery"
+	default:
+		return "all"
+	}
+}
+
+func phaseToolAllowlist(phase string) map[string]bool {
+	switch normalizePhase(phase) {
+	case "design":
+		return map[string]bool{
+			"go_guide":              true,
+			"go_set_phase":          true,
+			"go_discover_package":   true,
+			"go_inspect_package":    true,
+			"go_generate_contracts": true,
+			"go_audit_contracts":    true,
+		}
+	case "build":
+		return map[string]bool{
+			"go_guide":                true,
+			"go_set_phase":            true,
+			"go_verify_and_autofix":   true,
+			"go_search_relative_code": true,
+			"go_debug_snapshot":       true,
+			"go_add_style_rule":       true,
+		}
+	case "delivery":
+		return map[string]bool{
+			"go_guide":           true,
+			"go_set_phase":       true,
+			"go_doc_next_slice":  true,
+			"go_doc_commit_slice": true,
+			"go_audit_contracts": true,
+			"go_prepare_pr":      true,
+		}
+	default:
+		return nil // nil => expose all tools
+	}
 }
 
 func NewServerWithHandlers(workspaceDir string, handlers WorkflowHandlers) *Server {
+	initPhase := normalizePhase(os.Getenv("GOJIG_MCP_PHASE"))
 	return &Server{
 		workspaceDir: workspaceDir,
 		handlers:     handlers,
+		activePhase:  initPhase,
+	}
+}
+
+// SetPhase dynamically switches the active MCP tool phase and notifies the client via notifications/tools/list_changed.
+func (s *Server) SetPhase(phase string) string {
+	norm := normalizePhase(phase)
+	s.phaseMu.Lock()
+	s.activePhase = norm
+	s.phaseMu.Unlock()
+	s.SendToolsListChanged()
+	return norm
+}
+
+// ActivePhase returns the currently active MCP tool phase ("design", "build", "delivery", or "all").
+func (s *Server) ActivePhase() string {
+	s.phaseMu.RLock()
+	defer s.phaseMu.RUnlock()
+	if s.activePhase == "" {
+		return "all"
+	}
+	return s.activePhase
+}
+
+// SendToolsListChanged emits the standard MCP notifications/tools/list_changed event so IDEs reload the compact toolset.
+func (s *Server) SendToolsListChanged() {
+	s.outMu.Lock()
+	defer s.outMu.Unlock()
+	if s.out == nil {
+		return
+	}
+	notif := map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "notifications/tools/list_changed",
+	}
+	if data, err := json.Marshal(notif); err == nil {
+		_, _ = s.out.Write(append(data, '\n'))
 	}
 }
 
@@ -184,21 +272,66 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 		}
 
 	case "prompts/list":
+		prompts := []map[string]interface{}{
+			{
+				"name":        "gojig_design",
+				"description": "Fase 1 (Diseño & Contratos): activa solo las tools de diseño/contratos para ahorrar contexto y diseñar desde OpenAPI/AsyncAPI/SQL.",
+			},
+			{
+				"name":        "gojig_build",
+				"description": "Fase 2 (Implementación & Bucle Verde): activa solo las tools de verificación rápida (go build, vet, ruleguard, test -race) para trabajar 1 archivo por turno.",
+			},
+			{
+				"name":        "gojig_harden",
+				"description": "Fase 2b (Endurecimiento): revisa stubs vacíos, errores tragados (_, _ =), mutantes (gremlins) y contratos API/MQTT/SQL.",
+			},
+			{
+				"name":        "gojig_deliver",
+				"description": "Fase 3 (Documentación Viva & PR): activa las tools de Antora Reverse-MCP y go_prepare_pr con firma humana.",
+			},
+		}
 		return &RPCResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
-			Result:  map[string]interface{}{"prompts": []interface{}{}},
+			Result:  map[string]interface{}{"prompts": prompts},
+		}
+
+	case "prompts/get":
+		var pParams struct {
+			Name string `json:"name"`
+		}
+		pb, _ := json.Marshal(req.Params)
+		_ = json.Unmarshal(pb, &pParams)
+		promptText := buildPromptTemplate(pParams.Name)
+		return &RPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]interface{}{
+				"description": fmt.Sprintf("GoJig phase workflow prompt: %s", pParams.Name),
+				"messages": []map[string]interface{}{
+					{
+						"role": "user",
+						"content": map[string]string{
+							"type": "text",
+							"text": promptText,
+						},
+					},
+				},
+			},
 		}
 
 	case "initialize":
 		res := map[string]interface{}{
 			"protocolVersion": "2024-11-05",
 			"capabilities": map[string]interface{}{
-				"tools": map[string]interface{}{},
+				"tools": map[string]interface{}{
+					"listChanged": true,
+				},
+				"prompts": map[string]interface{}{},
 			},
 			"serverInfo": map[string]string{
 				"name":    "go-clef-agent",
-				"version": "1.1.0",
+				"version": "1.2.0",
 			},
 		}
 		return &RPCResponse{
@@ -508,6 +641,44 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 					},
 				},
 			},
+			{
+				"name":        "go_set_phase",
+				"description": "[Dynamic Context Router] Switches the active MCP tool phase ('design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed so small local LLMs load only ~5-6 schemas instead of 21 (~70% schema token savings).",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"phase": map[string]interface{}{
+							"type":        "string",
+							"enum":        []string{"design", "build", "delivery", "all"},
+							"description": "Target development phase: 'design' (contracts/discovery), 'build' (verify/debug/rules), 'delivery' (docs/PR), or 'all'.",
+						},
+					},
+					"required": []string{"phase"},
+				},
+			},
+			{
+				"name":        "go_guide",
+				"description": "[Natural-Language Router — 0 LLM tokens] Describe what you want to do in plain Spanish or English (e.g. 'diseñar saga con openapi', 'verificar tests y deadlocks', 'generar docs y PR'). Automatically activates the optimal MCP phase and returns exact next steps.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"intent": map[string]interface{}{
+							"type":        "string",
+							"description": "Plain-language goal or question from the developer.",
+						},
+					},
+					"required": []string{"intent"},
+				},
+			},
+		}
+		if allow := phaseToolAllowlist(s.ActivePhase()); allow != nil {
+			filtered := make([]map[string]interface{}, 0, len(allow))
+			for _, t := range tools {
+				if name, _ := t["name"].(string); allow[name] {
+					filtered = append(filtered, t)
+				}
+			}
+			tools = filtered
 		}
 		return &RPCResponse{
 			JSONRPC: "2.0",
@@ -737,6 +908,17 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				title, _ := params.Arguments["title"].(string)
 				output, err = s.handlers.PreparePRFn(toolCtx, title)
 			}
+
+		case "go_set_phase":
+			phase, _ := params.Arguments["phase"].(string)
+			active := s.SetPhase(phase)
+			output = formatPhaseActivation(active)
+
+		case "go_guide":
+			intent, _ := params.Arguments["intent"].(string)
+			recommended := inferPhaseFromIntent(intent)
+			active := s.SetPhase(recommended)
+			output = formatNaturalGuide(intent, active)
 
 		default:
 			return &RPCResponse{

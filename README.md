@@ -97,7 +97,7 @@ go build -o bin/gojig ./cmd/gojig
 
 * `cmd/`:
   * `gojig/main.go`: Main CLI and MCP stdio server entry point.
-  * `ovms-tool-proxy/main.go`: Optional SSE proxy promoting JSON tool blocks to standard `tool_calls` for local OpenAI-compatible servers.
+  * `ovms-tool-proxy/main.go`: **Optional** observability/compatibility SSE proxy (not required for `llama.cpp` + `qwen3.5:9b` with native `tool_calls`; useful for recording full HTTP/tool-call JSONL traces via `-trace-file -log-bodies` or promoting fenced JSON tool blocks on legacy OVMS endpoints).
   * `record_clip.py`: Automated headless demo clip recorder (VS Code Web + Playwright).
 * `internal/`:
   * `agent/`: Neuro-symbolic orchestrator, closed TDD loop, fuzzy surgical patching, topological DAG sorting, linters (`golangci-lint` + `ruleguard`), mutation testing (`gremlins`), and Git transactions.
@@ -196,6 +196,23 @@ mcpServers:
 }
 ```
 
+### 📡 Optional: `ovms-tool-proxy` (Observability & Legacy OVMS Tool Promotion)
+
+**You do NOT need `ovms-tool-proxy` for day-to-day work with `llama.cpp` + `qwen3.5:9b` (or any model/server that returns native OpenAI `tool_calls`).** Point Continue/Cursor directly to `http://127.0.0.1:8081/v1` (or Ollama `http://127.0.0.1:11434/v1`).
+
+Start `ovms-tool-proxy` **only when you want one of these two things**:
+1. **Full HTTP/LLM traffic recording & auditing** (for debugging, benchmarks, or video demos): pass `-trace-file` and `-log-bodies` to capture every real prompt, response, `tool_calls`, latency (`ms`), and token usage in JSONL format (`0 MB VRAM`).
+2. **Legacy OpenVINO Model Server (OVMS) / Qwen 2.5 compatibility**: promotes fenced ```` ```json {"name":...} ``` ```` blocks into standard OpenAI `tool_calls` so Continue/Roo Code can execute MCP tools seamlessly.
+
+```bash
+./bin/ovms-tool-proxy \
+  -listen 127.0.0.1:8001 \
+  -upstream http://127.0.0.1:8081 \
+  -trace-file /tmp/sagas_proxy_trace.jsonl \
+  -log-bodies
+```
+Pair it with `MCP_WIRE_LOG="/tmp/gojig_mcp_wire.log"` in your MCP server `env` to also capture raw JSON-RPC 2.0 stdio frames between the IDE and `gojig`.
+
 ---
 
 ## 🧪 Experimentation Sandboxes & Benchmarks
@@ -211,6 +228,7 @@ mcpServers:
 | `sandboxes/07_design_patterns` | 12 *Head First Design Patterns* validated with `ruleguard` + `gremlins` ([README](sandboxes/07_design_patterns/README.md)) |
 | `sandboxes/08_pet_clinic` | Multi-package hexagonal app with evidence logs ([EVIDENCE](sandboxes/08_pet_clinic/EVIDENCE.md)) |
 | `sandboxes/09_online_store` | Multi-package e-commerce checkout with evidence logs ([EVIDENCE](sandboxes/09_online_store/EVIDENCE.md)) |
+| `sandboxes/10_sagas` | Contract-first distributed Order Saga (OpenAPI 3.1 + AsyncAPI/MQTT + SQL/sqlc + compensation + `.clef/contract_first.go`) |
 
 Run unit tests:
 ```bash

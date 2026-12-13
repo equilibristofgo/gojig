@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -18,10 +19,11 @@ type ChatMessage struct {
 }
 
 type ChatCompletionRequest struct {
-	Model       string        `json:"model"`
-	Messages    []ChatMessage `json:"messages"`
-	Temperature float64       `json:"temperature"`
-	MaxTokens   int           `json:"max_tokens"`
+	Model              string         `json:"model"`
+	Messages           []ChatMessage  `json:"messages"`
+	Temperature        float64        `json:"temperature"`
+	MaxTokens          int            `json:"max_tokens"`
+	ChatTemplateKwargs map[string]any `json:"chat_template_kwargs,omitempty"`
 }
 
 type ChatCompletionResponse struct {
@@ -72,6 +74,9 @@ func (q *QwenCoderClient) GenerateCode(systemPrompt, userPrompt string) (string,
 		},
 		Temperature: 0.1,
 		MaxTokens:   4096,
+	}
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("SLM_DISABLE_THINKING"))); v == "1" || v == "true" || v == "yes" {
+		reqBody.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
 	}
 
 	payload, err := json.Marshal(reqBody)

@@ -808,6 +808,8 @@ func DefaultToolCatalog() []ToolCatalogEntry {
 		{Name: "go_generate_contracts", Category: "Contracts & Security", Purpose: "Runs 0-token OpenAPI (oapi-codegen/go generate) and SQL (sqlc generate) codegen and optionally installs .clef/contract_first.go ruleguard walls."},
 		{Name: "go_init_workspace", Category: "Onboarding", Purpose: "Bootstraps gojig non-destructively in any Go repo: probes binaries, writes .roo/mcp.json (if absent), sets lint preset, and generates .clef/repo-map.md."},
 		{Name: "go_prepare_pr", Category: "Delivery", Purpose: "Verifies go vet, go test -race, secret scan, and living-docs freshness to draft an evidence-backed Pull Request with mandatory human sign-off."},
+		{Name: "go_set_phase", Category: "Context Router", Purpose: "Switches active MCP tool phase ('design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed to cut schema token overhead by ~65% on local 12 GB VRAM models."},
+		{Name: "go_guide", Category: "Context Router", Purpose: "Natural-language 0-token router: describe your goal in plain Spanish/English, automatically activates the optimal MCP phase, and returns playbook + HATEOAS NEXT_STEP."},
 	}
 }
 
@@ -898,9 +900,17 @@ func DefaultWorkflowPlaybooks() []WorkflowPlaybook {
 			ID:         "contract_first_generation",
 			Scenario:   "10. Contract-First API (OpenAPI) & SQL (sqlc) generation with spec-first walls",
 			ToolChain:  []string{"go_init_workspace", "go_generate_contracts", "implement_go_feature"},
-			Why:        "Generates ServerInterface, DTOs, and type-safe SQL Querier at 0 tokens from openapi.yaml and queries.sql, and installs .clef/contract_first.go walls so the LLM edits specs instead of boilerplate.",
+			Why:        "Generates ServerInterface, DTOs, and type-safe SQL Querier at 0 tokens from openapi.yaml and queries.sql, and installs .clef/contract_first.go + .clef/anti_stubs.go walls so the LLM edits specs instead of boilerplate or hollow stubs.",
 			CLIExample: `./bin/gojig -init -workspace /path/to/repo && ./bin/gojig -generate-contracts -enforce-contract-rules -workspace /path/to/repo`,
 			MCPExample: `go_init_workspace() -> go_generate_contracts(enforce_rules=true) -> implement_go_feature(goal="Implement new handler method")`,
+		},
+		{
+			ID:         "dynamic_phase_low_vram",
+			Scenario:   "11. Natural-language low-VRAM workflow (12 GB GPU, 1 file per turn)",
+			ToolChain:  []string{"go_guide", "go_set_phase", "go_verify_and_autofix", "go_audit_contracts"},
+			Why:        "Cuts MCP schema overhead from 21 tools to 6 per phase (~65% token savings), embeds surgical ±5-line snippets + HATEOAS NEXT_STEP in every failure, and catches deadlocks in 20s via -race -timeout 20s.",
+			CLIExample: `./bin/gojig -serve-mcp -mcp-phase build -workspace /path/to/repo`,
+			MCPExample: `go_guide(intent="implementar orquestador de sagas") -> edit 1 file -> go_verify_and_autofix() -> go_audit_contracts()`,
 		},
 	}
 }
