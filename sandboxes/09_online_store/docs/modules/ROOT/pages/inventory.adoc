@@ -1,0 +1,15 @@
+= Package `inventory`
+:gojig-slice: pkg:inventory
+:gojig-ast-hash: efc4c0713cf5
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Concurrency-safe stock reservation manager (`StockManager`, `NewStockManager`) exposing `Reserve`, `Release`, and `Available`.
+
+== Architecture & Layer Boundaries
+
+Depends on `domain` and returns `domain.ErrOutOfStock` when requested units exceed available inventory.
+
+include::partial$inventory-facts.adoc[]

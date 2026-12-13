@@ -1,0 +1,6 @@
+name: 01-task-service
+title: 01_task_service
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

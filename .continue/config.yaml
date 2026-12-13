@@ -5,14 +5,13 @@ schema: v1
 models:
   - name: local-coder-llm
     provider: openai
-    model: qwen2.5-coder:7b
+    model: qwen3.5:9b
     apiKey: unused
-    apiBase: http://127.0.0.1:8001/v3
+    apiBase: http://127.0.0.1:8081/v1
     roles:
       - chat
       - edit
       - apply
-    template: qwen2
     capabilities:
       - tool_use
 
@@ -25,6 +24,6 @@ mcpServers:
       - "./sandboxes/07_design_patterns/01_strategy"
     env:
       CLEF_ENDPOINT: "slm"
-      SLM_ENDPOINT: "http://127.0.0.1:8000/v3/chat/completions"
-      SLM_MODEL: "qwen2.5-coder:7b"
+      SLM_ENDPOINT: "http://127.0.0.1:8081/v1/chat/completions"
+      SLM_MODEL: "qwen3.5:9b"
       MCP_WIRE_LOG: "/tmp/gojig_mcp_wire.log"

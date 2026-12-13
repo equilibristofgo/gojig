@@ -1,0 +1,42 @@
+= 04_clean_arch — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `04_clean_arch` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 3 | 3 | 0 | 0
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:domain.adoc[`domain`] | `domain` | fresh | `12bdb7a073f8` | Core domain models (`Product`, `Order`) and domain sentinel errors for the clean-architecture order flow (leaf package with zero internal dependencies).
+| xref:repo.adoc[`repo`] | `repo` | fresh | `900d28b111d5` | Persistence layer defining `ProductRepository` and its in-memory implementation `MemoryProductRepo` (`NewMemoryProductRepo`).
+| xref:service.adoc[`service`] | `service` | fresh | `fd2ed14e29d9` | Application service layer exposing `OrderService` (`NewOrderService`) to validate stock and place orders via `PlaceOrder`.
+|===
+
+== Package Dependency DAG (Leaf → Root)
+
+Packages are interviewed and documented in topological order so lower layers establish contracts first:
+
+. xref:domain.adoc[`domain`] (`domain`) — _leaf package (0 internal deps)_
+. xref:repo.adoc[`repo`] (`repo`) → depends on xref:domain.adoc[`domain`]
+. xref:service.adoc[`service`] (`service`) → depends on xref:domain.adoc[`domain`], xref:repo.adoc[`repo`]

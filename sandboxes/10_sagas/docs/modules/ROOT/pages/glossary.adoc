@@ -1,0 +1,62 @@
+= 10_sagas — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-errinvalidorderrequest]]
+ErrInvalidOrderRequest::
+_[var]_ in xref:saga.adoc[`saga`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L13[`orchestrator.go:13`,window=_blank]) — ErrInvalidOrderRequest is returned when StartOrder receives invalid order fields.
+
+[[term-errsaganotfound]]
+ErrSagaNotFound::
+_[var]_ in xref:store.adoc[`store`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L12[`saga_store.go:12`,window=_blank]) — ErrSagaNotFound is returned when no persisted saga exists for an order ID.
+
+[[term-memorymqttbroker]]
+MemoryMQTTBroker::
+_[struct]_ in xref:broker.adoc[`broker`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L17[`mqtt.go:17`,window=_blank]) — MemoryMQTTBroker is a thread-safe in-memory MQTT broker for deterministic tests and local runs.
+
+[[term-memorysagastore]]
+MemorySagaStore::
+_[struct]_ in xref:store.adoc[`store`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L44[`saga_store.go:44`,window=_blank]) — MemorySagaStore is an RWMutex-protected in-memory implementation of SagaStore.
+
+[[term-mqtt-topic-contract]]
+MQTT Topic Contract::
+_[domain-term]_ in xref:broker.adoc[`broker`] — AsyncAPI-declared publish/subscribe channel verified against Go AST Publish/Subscribe calls at 0 LLM tokens.
+
+[[term-mqttbroker]]
+MQTTBroker::
+_[interface]_ in xref:broker.adoc[`broker`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L11[`mqtt.go:11`,window=_blank]) — MQTTBroker abstracts publish/subscribe messaging between microservices.
+
+[[term-orderrequest]]
+OrderRequest::
+_[struct]_ in xref:saga.adoc[`saga`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L16[`orchestrator.go:16`,window=_blank]) — OrderRequest is the input payload to start an order fulfillment saga.
+
+[[term-ordersagaorchestrator]]
+OrderSagaOrchestrator::
+_[struct]_ in xref:saga.adoc[`saga`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L25[`orchestrator.go:25`,window=_blank]) — OrderSagaOrchestrator coordinates Inventory and Payment microservices over MQTT topics
+and persists saga progress in SagaStore with automatic compensation on payment failure.
+
+[[term-saga-compensation]]
+Saga Compensation::
+_[domain-term]_ in xref:saga.adoc[`saga`] — Automatic compensating event (inventory/compensate) published over MQTT when a downstream step (payment/failed) aborts the distributed transaction.
+
+[[term-sagastate]]
+SagaState::
+_[domain-term]_ in xref:store.adoc[`store`] — Persisted lifecycle snapshot of a distributed order transaction (PENDING, COMPLETED, or COMPENSATED).
+
+[[term-sagastore]]
+SagaStore::
+_[interface]_ in xref:store.adoc[`store`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L38[`saga_store.go:38`,window=_blank]) — SagaStore defines the persistence contract for saga executions (backed by SQL or memory).
+
+[[term-server]]
+Server::
+_[struct]_ in xref:api.adoc[`api`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/api/http.go#L14[`http.go:14`,window=_blank]) — Server exposes the OpenAPI-defined HTTP endpoints backed by OrderSagaOrchestrator.
+
+[[term-sqlsagastore]]
+SQLSagaStore::
+_[struct]_ in xref:store.adoc[`store`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L75[`saga_store.go:75`,window=_blank]) — SQLSagaStore persists SagaState rows via parameterized database/sql statements matching sql/queries.sql.
+

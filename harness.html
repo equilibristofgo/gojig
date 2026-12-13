@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gojig Harness Explorer — gojig</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a2f;
+    --panel-2: #18233d;
+    --border: #263556;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --orange: #fb923c;
+    --orange-bg: rgba(251, 146, 60, 0.14);
+    --slate: #64748b;
+    --slate-bg: rgba(100, 116, 139, 0.18);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, 0.14);
+    --cyan: #22d3ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .container { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+  }
+  h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+  .workspace-pill {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--cyan);
+  }
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px; margin-bottom: 28px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  section { margin-bottom: 34px; }
+  h2 { font-size: 1.2rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .section-hint { color: var(--muted); font-size: 0.9rem; margin: -6px 0 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; font-size: 0.82rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .st-active { color: var(--green); background: var(--green-bg); border-color: rgba(34,197,94,0.35); }
+  .st-on-demand { color: var(--amber); background: var(--amber-bg); border-color: rgba(245,158,11,0.35); }
+  .st-degraded { color: var(--orange); background: var(--orange-bg); border-color: rgba(251,146,60,0.35); }
+  .st-inactive { color: var(--slate); background: var(--slate-bg); border-color: rgba(100,116,139,0.35); }
+  .st-zero { color: var(--blue); background: var(--blue-bg); border-color: rgba(96,165,250,0.35); }
+  .st-cat { color: var(--muted); background: var(--panel-2); border-color: var(--border); }
+
+   
+  .journey { display: flex; flex-direction: column; gap: 12px; }
+  .lane {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .lane-title {
+    font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--cyan); margin-bottom: 10px;
+  }
+  .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .flow-node {
+    display: inline-flex; flex-direction: column; gap: 2px;
+    padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--border);
+    transition: transform 0.12s ease, border-color 0.12s ease;
+    font-size: 0.84rem; font-weight: 600;
+  }
+  .flow-node:hover { transform: translateY(-2px); border-color: var(--blue); }
+  .flow-node.st-active { border-color: rgba(34,197,94,0.55); background: rgba(20,83,45,0.28); }
+  .flow-node.st-on-demand { border-color: rgba(245,158,11,0.55); background: rgba(120,53,15,0.28); }
+  .flow-node.st-degraded { border-color: rgba(251,146,60,0.55); background: rgba(124,45,18,0.28); }
+  .flow-node.st-inactive { border-style: dashed; opacity: 0.72; }
+  .flow-arrow { color: var(--muted); font-weight: 700; user-select: none; }
+
+   
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .filter-btn {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 999px; padding: 5px 12px; font-size: 0.8rem; cursor: pointer;
+  }
+  .filter-btn.active { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+
+   
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-title { font-weight: 700; font-size: 0.96rem; }
+  .card-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .card-protects { font-size: 0.88rem; color: var(--text); font-weight: 500; }
+  .card-explain { font-size: 0.84rem; color: var(--muted); }
+  .card-detail {
+    margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem; color: var(--cyan);
+  }
+
+   
+  .xray-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .dag-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .dag-pkg {
+    background: var(--panel-2); border: 1px solid var(--blue); color: var(--blue);
+    border-radius: 8px; padding: 4px 10px; font-family: ui-monospace, monospace; font-size: 0.82rem; font-weight: 600;
+  }
+  .rule-search {
+    width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 0.86rem; margin-bottom: 10px;
+  }
+  .rule-list { list-style: none; padding: 0; margin: 0; max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .rule-item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 0.82rem;
+  }
+  .bin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+  .bin-item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.8rem;
+  }
+
+   
+  .playbooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .playbook {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .playbook-title { font-weight: 700; font-size: 0.92rem; margin-bottom: 8px; }
+  .tool-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .tool-chip {
+    background: var(--blue-bg); border: 1px solid rgba(96,165,250,0.4); color: var(--blue);
+    border-radius: 6px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 0.77rem;
+  }
+  .playbook-why { font-size: 0.83rem; color: var(--muted); }
+  .playbook-examples { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .ex-block {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem;
+    color: var(--cyan); overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .ex-label {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); display: block; margin-bottom: 2px; font-family: -apple-system, sans-serif;
+  }
+
+   
+  .receipt-box {
+    background: var(--panel); border: 1px solid var(--green); border-radius: 12px; padding: 14px 16px;
+    font-family: ui-monospace, monospace; font-size: 0.84rem;
+  }
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  pre {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    overflow-x: auto; font-size: 0.78rem; color: var(--cyan);
+  }
+  .copy-btn {
+    margin-top: 8px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>gojig — Visual Harness &amp; Guardrails Guide</h1>
+      <div class="subtitle">Live deterministic explanation of what runs under the hood when gojig edits and verifies Go code.</div>
+    </div>
+    <div class="workspace-pill">/home/jose/workspace/equilibristofgo/gojig</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Guardrails Active</div>
+      <div class="kpi-val">18 / 21</div>
+      <div class="kpi-sub">Deterministic Go safety net</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Toolchain Binaries</div>
+      <div class="kpi-val">6 / 6</div>
+      <div class="kpi-sub">go, gopls, lint, dlv, gremlins, git</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">.clef/*.go Rules</div>
+      <div class="kpi-val">3</div>
+      <div class="kpi-sub">1 file(s) · 0 tokens until violated</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Shrinking Baseline</div>
+      <div class="kpi-val">0</div>
+      <div class="kpi-sub">No baseline file</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Package DAG</div>
+      <div class="kpi-val">16</div>
+      <div class="kpi-sub">Fuzz: 0 · Bench: 1</div>
+    </div>
+  </div>
+
+  
+
+  <section>
+    <h2>1. The Journey of a Change (Live Flow)</h2>
+    <div class="section-hint">Click any step in the pipeline to jump to its explanation card below.</div>
+    <div class="legend">
+      <span class="badge st-active">active</span>
+      <span class="badge st-on-demand">on-demand</span>
+      <span class="badge st-degraded">degraded</span>
+      <span class="badge st-inactive">inactive</span>
+    </div>
+    <div class="journey">
+      
+      <div class="lane">
+        <div class="lane-title">Phase 1: Plan</div>
+        <div class="flow-row">
+          
+            
+            <a class="flow-node st-active" href="#card-decision_router">
+              <span>Decision Router</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-gopls_rename">
+              <span>gopls rename (0-tok)</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-gopls_refs">
+              <span>gopls Symbol Graph</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-topological_dag">
+              <span>Package DAG</span>
+            </a>
+          
+        </div>
+      </div>
+      
+      <div class="lane">
+        <div class="lane-title">Phase 2: Apply</div>
+        <div class="flow-row">
+          
+            
+            <a class="flow-node st-active" href="#card-git_transaction">
+              <span>Git Snapshot / Rollback</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-ast_skeleton_contracts">
+              <span>AST Skeleton (6KB cap)</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-fuzzy_patch_goimports">
+              <span>Fuzzy Patch &#43; goimports</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-interface_satisfaction">
+              <span>MissingMethod Stubs</span>
+            </a>
+          
+        </div>
+      </div>
+      
+      <div class="lane">
+        <div class="lane-title">Phase 3: Verify</div>
+        <div class="flow-row">
+          
+            
+            <a class="flow-node st-active" href="#card-gopls_diagnostics">
+              <span>1. gopls compile</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-go_vet">
+              <span>1.5 go vet</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-golangci_ruleguard">
+              <span>1.5b lint &#43; ruleguard</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-ssa_nilness_alignment">
+              <span>1.6 SSA nilness</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-tdd_coverage">
+              <span>2. TDD &#43; Coverage</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-test_race_leaks">
+              <span>3. test -race &#43; leaks</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-mutation_gremlins">
+              <span>3.5 gremlins</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-on-demand" href="#card-short_fuzzing">
+              <span>3.6 go test -fuzz</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-escape_and_benchmarks">
+              <span>3.7 escape &#43; bench</span>
+            </a>
+          
+        </div>
+      </div>
+      
+      <div class="lane">
+        <div class="lane-title">Phase 4: Deliver</div>
+        <div class="flow-row">
+          
+            
+            <a class="flow-node st-on-demand" href="#card-openapi_and_db_contracts">
+              <span>OpenAPI &#43; SQL Safety</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-active" href="#card-security_secret_scanner">
+              <span>Secret &amp; Vuln Scan</span>
+            </a>
+          
+            <span class="flow-arrow">→</span>
+            <a class="flow-node st-on-demand" href="#card-living_docs_and_pr_gate">
+              <span>Living Docs &#43; PR Gate</span>
+            </a>
+          
+        </div>
+      </div>
+      
+      <div class="lane">
+        <div class="lane-title">Cross-Cutting</div>
+        <div class="flow-row">
+          
+            
+            <a class="flow-node st-active" href="#card-delve_and_stagnation">
+              <span>Delve &#43; Stagnation &#43; Traces</span>
+            </a>
+          
+        </div>
+      </div>
+      
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Why Each Guardrail Exists</h2>
+    <div class="section-hint">Filter by category to inspect what Go bugs each guardrail prevents and how it is configured in this repository.</div>
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterCards('all', this)">All (21)</button>
+      
+      <button class="filter-btn" onclick="filterCards('compiler', this)">compiler</button>
+      
+      <button class="filter-btn" onclick="filterCards('concurrency', this)">concurrency</button>
+      
+      <button class="filter-btn" onclick="filterCards('context', this)">context</button>
+      
+      <button class="filter-btn" onclick="filterCards('contracts', this)">contracts</button>
+      
+      <button class="filter-btn" onclick="filterCards('debug', this)">debug</button>
+      
+      <button class="filter-btn" onclick="filterCards('delivery', this)">delivery</button>
+      
+      <button class="filter-btn" onclick="filterCards('perf', this)">perf</button>
+      
+      <button class="filter-btn" onclick="filterCards('planning', this)">planning</button>
+      
+      <button class="filter-btn" onclick="filterCards('refactor', this)">refactor</button>
+      
+      <button class="filter-btn" onclick="filterCards('safety', this)">safety</button>
+      
+      <button class="filter-btn" onclick="filterCards('security', this)">security</button>
+      
+      <button class="filter-btn" onclick="filterCards('style', this)">style</button>
+      
+      <button class="filter-btn" onclick="filterCards('testing', this)">testing</button>
+      
+    </div>
+    <div class="cards" id="guardrail-cards">
+      
+      <article class="card" id="card-decision_router" data-cat="planning">
+        <div class="card-head">
+          <div class="card-title">Decision Router (Action &amp; Target Selection)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 1: Plan</span>
+          <span class="badge st-cat">planning</span>
+          
+        </div>
+        <div class="card-protects">Classifies create/modify/rename intent and narrows edits to exact target symbols instead of blind whole-repo prompts.</div>
+        <div class="card-explain">Before touching any file, gojig routes the goal through a lightweight classifier to decide whether to create a new file, modify an existing symbol, or run a zero-token rename. This keeps the local LLM focused on a surgical slice of the codebase.</div>
+        <div class="card-detail">router=primary SLM (qwen3.5:9b)</div>
+      </article>
+      
+      <article class="card" id="card-gopls_rename" data-cat="refactor">
+        <div class="card-head">
+          <div class="card-title">Deterministic Workspace Rename (gopls rename)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 1: Plan</span>
+          <span class="badge st-cat">refactor</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Executes symbol renames across all packages deterministically at 0 LLM tokens with zero missed references.</div>
+        <div class="card-explain">When your goal asks to rename a Go symbol, gojig bypasses LLM code generation completely and delegates to gopls rename. Every reference across every package updates atomically with zero hallucination risk.</div>
+        <div class="card-detail">gopls available (auto-triggers on rename intent)</div>
+      </article>
+      
+      <article class="card" id="card-gopls_refs" data-cat="planning">
+        <div class="card-head">
+          <div class="card-title">LSP Symbol &amp; Reference Graph (gopls)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 1: Plan</span>
+          <span class="badge st-cat">planning</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Finds every caller/reference across the workspace before editing so breaking signature changes are caught upfront.</div>
+        <div class="card-explain">Uses Go&#39;s official language server (gopls) to map all files referencing the target symbol before any edit is generated, ensuring downstream callers are included in the plan.</div>
+        <div class="card-detail">gopls LSP ready</div>
+      </article>
+      
+      <article class="card" id="card-topological_dag" data-cat="planning">
+        <div class="card-head">
+          <div class="card-title">Topological Multi-Package DAG</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 1: Plan</span>
+          <span class="badge st-cat">planning</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Orders multi-package edits leaf-to-root (domain -&gt; repo -&gt; service) and injects exported upstream API skeletons.</div>
+        <div class="card-explain">Analyzes internal Go imports to build a directed acyclic graph (DAG) of packages. Edits flow from leaf domain packages up to services so downstream code always sees updated upstream contracts.</div>
+        <div class="card-detail">16 packages in DAG (debug -&gt; metrics -&gt; decision -&gt; pkgs -&gt; embeddings -&gt; lsp -&gt; mcp -&gt; slm -&gt; agent -&gt; main -&gt; main -&gt; concurrency -&gt; domain -&gt; repo -&gt; service -&gt; main)</div>
+      </article>
+      
+      <article class="card" id="card-git_transaction" data-cat="safety">
+        <div class="card-head">
+          <div class="card-title">Transactional Snapshots &amp; Git Rollback</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 2: Apply</span>
+          <span class="badge st-cat">safety</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Snapshots touched files before editing, auto-commits on green verification, and rolls back cleanly if Phase 3 fails.</div>
+        <div class="card-explain">Every edit session runs inside a transaction. If the verification ladder cannot converge within the round budget, gojig restores every modified file to its exact pre-edit state so your workspace is never left broken.</div>
+        <div class="card-detail">git repo detected (snapshot &#43; rollback &#43; commit)</div>
+      </article>
+      
+      <article class="card" id="card-ast_skeleton_contracts" data-cat="context">
+        <div class="card-head">
+          <div class="card-title">AST Skeletonizer &amp; Sibling Contracts (6 KB cap)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 2: Apply</span>
+          <span class="badge st-cat">context</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Compresses referencing files and sibling package APIs to exported signatures so local 12 GB KV-cache never overflows.</div>
+        <div class="card-explain">Instead of dumping entire files into the prompt, gojig strips function bodies via go/ast and keeps only exported types, interfaces, and signatures—capped at 6 KB for sibling packages to fit comfortably in 12 GB VRAM.</div>
+        <div class="card-detail">pure-Go AST skeletonizer (6 KB sibling cap)</div>
+      </article>
+      
+      <article class="card" id="card-fuzzy_patch_goimports" data-cat="context">
+        <div class="card-head">
+          <div class="card-title">Whitespace-Tolerant Patching &#43; goimports/gofmt</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 2: Apply</span>
+          <span class="badge st-cat">context</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Applies surgical diffs cleanly and normalizes imports and canonical Go formatting automatically.</div>
+        <div class="card-explain">Tolerates minor whitespace drift from small local models when applying diffs, then immediately runs goimports and gofmt so missing imports and formatting noise never waste a repair round.</div>
+        <div class="card-detail">always enabled on every write</div>
+      </article>
+      
+      <article class="card" id="card-interface_satisfaction" data-cat="compiler">
+        <div class="card-head">
+          <div class="card-title">Interface Satisfaction &amp; Stub Gen (go/types.MissingMethod)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 2: Apply</span>
+          <span class="badge st-cat">compiler</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Detects unimplemented interface methods on edited types and synthesizes exact method stubs at 0 tokens.</div>
+        <div class="card-explain">Runs Go&#39;s type checker (go/types.MissingMethod) scoped to the edited files. Whenever a concrete struct is missing a required interface method, gojig synthesizes the exact Go signature stub automatically.</div>
+        <div class="card-detail">Step 2.5 (go/types.MissingMethod)</div>
+      </article>
+      
+      <article class="card" id="card-gopls_diagnostics" data-cat="compiler">
+        <div class="card-head">
+          <div class="card-title">Step 1 — Compiler Diagnostics (gopls)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">compiler</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Catches type mismatches, undefined symbols, and syntax/build errors scoped to touched files.</div>
+        <div class="card-explain">First rung of the verification ladder: queries gopls for real compiler diagnostics on all impacted files and feeds only exact file:line errors back to the repair loop.</div>
+        <div class="card-detail">gopls diagnostics active</div>
+      </article>
+      
+      <article class="card" id="card-go_vet" data-cat="compiler">
+        <div class="card-head">
+          <div class="card-title">Step 1.5 — Semantic &amp; Concurrency Check (go vet)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">compiler</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Catches bugs that compile cleanly: copylocks, lostcancel, atomic mistakes, unreachable code, printf format bugs.</div>
+        <div class="card-explain">Runs Go&#39;s official static analyzer (go vet ./...) to trap subtle semantic bugs—like copying a sync.Mutex by value or leaking a context.CancelFunc—that pass normal compilation.</div>
+        <div class="card-detail">go vet ./... enabled</div>
+      </article>
+      
+      <article class="card" id="card-golangci_ruleguard" data-cat="style">
+        <div class="card-head">
+          <div class="card-title">Step 1.5b — Style &amp; Architecture Harness (golangci-lint &#43; ruleguard &#43; Baseline)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">style</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Enforces Go idioms, custom .clef/*.go AST rules with Canonical example injection, and Shrinking Baseline for legacy debt.</div>
+        <div class="card-explain">Runs package-scoped golangci-lint v2 (auto-translating legacy v1 configs or applying an embedded preset) plus dynamic .clef/*.go ruleguard AST rules. Costs 0 prompt tokens until violated; on violation, surgically injects the repo&#39;s Canonical example while ignoring frozen legacy debt in .clef/baseline.json.</div>
+        <div class="card-detail">installed (v2) · config=embedded preset (standard: 8 linters) · 3 .clef rule(s)</div>
+      </article>
+      
+      <article class="card" id="card-ssa_nilness_alignment" data-cat="compiler">
+        <div class="card-head">
+          <div class="card-title">Step 1.6 — SSA Nilness &amp; Struct Field Alignment</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">compiler</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Detects guaranteed nil-pointer dereferences via go/ssa and reports struct memory padding waste (fieldalignment).</div>
+        <div class="card-explain">Builds Static Single Assignment (SSA) control-flow graphs in-process to catch definite nil-pointer panics before tests even run, and reports struct field ordering optimizations.</div>
+        <div class="card-detail">embedded go/analysis (nilness &#43; fieldalignment)</div>
+      </article>
+      
+      <article class="card" id="card-tdd_coverage" data-cat="testing">
+        <div class="card-head">
+          <div class="card-title">Step 2 — Closed-Loop TDD &amp; Coverage Analysis</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">testing</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Runs go test -coverprofile to detect uncovered code blocks and synthesizes missing unit tests automatically.</div>
+        <div class="card-explain">Measures statement coverage on the impacted package. If new branches have 0 executions, gojig synthesizes targeted unit tests and re-enters the verification loop.</div>
+        <div class="card-detail">auto-synthesizes tests on uncovered paths</div>
+      </article>
+      
+      <article class="card" id="card-test_race_leaks" data-cat="concurrency">
+        <div class="card-head">
+          <div class="card-title">Step 3 — Unit Tests &#43; Race Detector &#43; Goroutine Leak Check</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">concurrency</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Runs go test -race with surgical race report auto-healing and detects lingering goroutines in concurrent packages.</div>
+        <div class="card-explain">Executes tests with Go&#39;s race detector. If a DATA RACE occurs, gojig parses the exact conflicting read/write lines and generates a targeted concurrency fix, then checks for leaked goroutines.</div>
+        <div class="card-detail">go test -race &#43; goroutine leak detector</div>
+      </article>
+      
+      <article class="card" id="card-mutation_gremlins" data-cat="testing">
+        <div class="card-head">
+          <div class="card-title">Step 3.5 — Mutation Testing (gremlins)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">testing</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Mutates code to verify test assertions actually catch logic bugs; feeds LIVED mutants back to strengthen tests.</div>
+        <div class="card-explain">After tests pass, gremlins introduces tiny faults (e.g. flipping &gt; to &gt;=). Any surviving mutant (LIVED) means your assertions are too weak and is fed back to harden the tests.</div>
+        <div class="card-detail">gremlins installed in PATH</div>
+      </article>
+      
+      <article class="card" id="card-short_fuzzing" data-cat="testing">
+        <div class="card-head">
+          <div class="card-title">Step 3.6 — Short Fuzz Testing (go test -fuzz)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-on-demand">on-demand</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">testing</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Runs short 2s fuzz campaigns on discovered Fuzz* targets to catch panics and boundary crashes automatically.</div>
+        <div class="card-explain">Scans *_test.go for Fuzz* functions and runs a quick 2-second fuzz campaign per target. If an edge-case input triggers a panic or failure, the crash trace is sent back into the repair loop.</div>
+        <div class="card-detail">no Fuzz* targets in workspace yet (auto-runs when present)</div>
+      </article>
+      
+      <article class="card" id="card-escape_and_benchmarks" data-cat="perf">
+        <div class="card-head">
+          <div class="card-title">Step 3.7 — Escape Analysis &amp; Quick Benchmarks (-gcflags=-m / -benchmem)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 3: Verify</span>
+          <span class="badge st-cat">perf</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Reports heap escapes on touched files and runs quick allocation/latency telemetry on discovered Benchmark* functions.</div>
+        <div class="card-explain">Runs the Go compiler&#39;s escape analysis (-gcflags=-m) on touched files and executes quick 100ms benchmarks (-benchmem) when Benchmark* functions exist, surfacing allocation regressions right in the receipt.</div>
+        <div class="card-detail">escape analysis active &#43; 1 Benchmark* target(s)</div>
+      </article>
+      
+      <article class="card" id="card-openapi_and_db_contracts" data-cat="contracts">
+        <div class="card-head">
+          <div class="card-title">OpenAPI Contract-First &amp; Deterministic SQL Safety (0-Token)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-on-demand">on-demand</span>
+          <span class="badge st-cat">Phase 4: Deliver</span>
+          <span class="badge st-cat">contracts</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Checks OpenAPI 3.x specs for HTTP route drift against the Go AST and audits database/sql &#43; SQL files for SQLi, SELECT *, and missing rows.Close().</div>
+        <div class="card-explain">Validates openapi.yaml routes against Go AST HandleFunc registrations and statically audits database/sql calls and .sql files (plus sqlc vet when installed) so API and database contracts never silently drift.</div>
+        <div class="card-detail">no openapi.yaml yet · SQL AST audit ready (-audit)</div>
+      </article>
+      
+      <article class="card" id="card-security_secret_scanner" data-cat="security">
+        <div class="card-head">
+          <div class="card-title">Security &amp; Secret Scanner (Native &#43; govulncheck/gitleaks)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Phase 4: Deliver</span>
+          <span class="badge st-cat">security</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Blocks hardcoded API keys, private keys, and tokens from landing in commits or Pull Requests at 0 LLM tokens.</div>
+        <div class="card-explain">Runs a fast zero-dependency secret scanner over source and config files (catching private keys, AWS/GitHub tokens, and hardcoded credentials) and integrates with govulncheck/gitleaks when available in PATH.</div>
+        <div class="card-detail">native secret scanner active (0 tokens)</div>
+      </article>
+      
+      <article class="card" id="card-living_docs_and_pr_gate" data-cat="delivery">
+        <div class="card-head">
+          <div class="card-title">Living Antora Docs Freshness &amp; Verified PR Generator (go_prepare_pr)</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-on-demand">on-demand</span>
+          <span class="badge st-cat">Phase 4: Deliver</span>
+          <span class="badge st-cat">delivery</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Verifies AST hashes, dead-symbol checks, go vet, go test -race, and secret cleanliness before drafting a human-signed PR.</div>
+        <div class="card-explain">Ensures living Antora docs (.clef/doc_state.json &#43; .clef/repo-map.md) are fresh with zero hallucinated symbols, bundles go vet and go test -race evidence, and drafts a clean PR that always requires explicit human sign-off before pushing.</div>
+        <div class="card-detail">go_doc_next_slice / go_prepare_pr ready on demand</div>
+      </article>
+      
+      <article class="card" id="card-delve_and_stagnation" data-cat="debug">
+        <div class="card-head">
+          <div class="card-title">One-Shot Delve Snapshots, Stagnation Breaker &amp; Flight Recorder</div>
+        </div>
+        <div class="card-badges">
+          <span class="badge st-active">active</span>
+          <span class="badge st-cat">Cross-Cutting</span>
+          <span class="badge st-cat">debug</span>
+          <span class="badge st-zero">0 tokens</span>
+        </div>
+        <div class="card-protects">Captures runtime locals/stack via dlv on test failures, aborts repeated identical errors early, and logs JSONL traces.</div>
+        <div class="card-explain">When semantic tests fail, Delve captures exact runtime variable values in a single non-blocking shot. If the same error repeats 2 rounds in a row, the Stagnation Breaker stops early to save tokens, while every step is logged to traces.jsonl.</div>
+        <div class="card-detail">dlv installed · stagnation breaker · rule_mode=zero-token</div>
+      </article>
+      
+    </div>
+  </section>
+
+  <section>
+    <h2>3. This Repository X-Ray</h2>
+    <div class="xray-grid">
+      <div class="panel">
+        <strong>Package DAG (leaf → root)</strong>
+        
+        <div class="dag-chain">
+          
+            
+            <span class="dag-pkg">debug</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">metrics</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">decision</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">pkgs</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">embeddings</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">lsp</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">mcp</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">slm</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">agent</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">main</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">main</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">concurrency</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">domain</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">repo</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">service</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="dag-pkg">main</span>
+          
+        </div>
+        
+        <div style="margin-top:16px;"><strong>Detected Binaries</strong></div>
+        <div class="bin-grid">
+          
+          <div class="bin-item">
+            <div><strong>go</strong></div>
+            <div style="color:var(--green)">installed</div>
+          </div>
+          
+          <div class="bin-item">
+            <div><strong>gopls</strong></div>
+            <div style="color:var(--green)">installed</div>
+          </div>
+          
+          <div class="bin-item">
+            <div><strong>golangci-lint</strong></div>
+            <div style="color:var(--green)">installed (v2)</div>
+          </div>
+          
+          <div class="bin-item">
+            <div><strong>dlv</strong></div>
+            <div style="color:var(--green)">installed</div>
+          </div>
+          
+          <div class="bin-item">
+            <div><strong>gremlins</strong></div>
+            <div style="color:var(--green)">installed</div>
+          </div>
+          
+          <div class="bin-item">
+            <div><strong>git</strong></div>
+            <div style="color:var(--green)">installed</div>
+          </div>
+          
+        </div>
+      </div>
+
+      <div class="panel">
+        <strong>Active .clef/*.go Rules (3)</strong>
+        <div class="card-explain" style="margin:4px 0 8px;">Linter source: <code>embedded preset</code> (preset: <code>standard</code>)</div>
+        
+        <input class="rule-search" type="text" placeholder="Search active rules..." oninput="filterRules(this.value)">
+        <ul class="rule-list" id="rule-list">
+          
+          <li class="rule-item">requireGuardrailExplanation: harness docs: every GuardrailSpec must define Category, FlowLabel, and Explanation so visual docs stay complete. Canonical example: internal/agent/explain.go</li>
+          
+          <li class="rule-item">requirePlaybookExamples: harness docs: every WorkflowPlaybook must include CLIExample and MCPExample. Canonical example: internal/agent/explain.go</li>
+          
+          <li class="rule-item">requireFlagUsageText: cli docs: CLI flags must include a descriptive help string for --help. Canonical example: cmd/gojig/main.go</li>
+          
+        </ul>
+        
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Which MCP Tool Should I Use? (Playbooks)</h2>
+    <div class="playbooks">
+      
+      <div class="playbook">
+        <div class="playbook-title">1. Onboarding a new or legacy repository</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_explain_harness</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_lint_preset</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_mine_conventions</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_baseline_snapshot</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_doc_next_slice</span>
+          
+        </div>
+        <div class="playbook-why">Inspect what is active first, set a community linter baseline (enabling revive exported doc comments), let Git propose conventions, freeze legacy debt with Shrinking Baseline, and optionally capture an initial living-doc map before refactoring.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -explain -workspace /path/to/repo &amp;&amp; ./bin/gojig -mine-conventions -workspace /path/to/repo &amp;&amp; ./bin/gojig -baseline-snapshot -workspace /path/to/repo &amp;&amp; ./bin/gojig -doc-next -workspace /path/to/repo</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_explain_harness(scope=&#34;workspace&#34;) -&gt; go_mine_conventions() -&gt; go_baseline_snapshot() -&gt; go_doc_next_slice()</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">2a. Standard feature or bugfix (fast end-to-end)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">implement_go_feature</span>
+          
+        </div>
+        <div class="playbook-why">Runs Plan -&gt; Apply -&gt; full Phase 3 Verification Ladder with automatic rollback if convergence fails.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -workspace sandboxes/01_task_service -goal &#34;Add Priority field to Task and validate it&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>implement_go_feature(goal=&#34;Add GET /api/v1/summary returning healthy/unhealthy endpoint counts&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">2b. High-risk or multi-package change (human-in-the-loop)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_plan_impact</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_apply_feature</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_verify_and_autofix</span>
+          
+        </div>
+        <div class="playbook-why">Inspect the exact target symbol, referencing files, and topological DAG before writing any code.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -human -workspace sandboxes/04_clean_arch -goal &#34;Add Email validation to User&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_plan_impact(goal=&#34;...&#34;) -&gt; review DAG -&gt; go_apply_feature() -&gt; go_verify_and_autofix()</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">3. Reuse existing helpers before writing new code</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_search_relative_code</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">implement_go_feature</span>
+          
+        </div>
+        <div class="playbook-why">Locates existing workspace utilities and domain patterns (Level 0) so the LLM does not duplicate logic.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -workspace /path/to/repo -relative &#34;send alert&#34; -target-type &#34;AlertProvider&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_search_relative_code(query=&#34;send alert&#34;, target_type=&#34;AlertProvider&#34;, limit=5)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">4. Integrate an external Go library without API hallucinations</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_discover_package</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_inspect_package</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">implement_go_feature</span>
+          
+        </div>
+        <div class="playbook-why">Vets license/reputation (Level 1) and extracts real exported AST signatures (Level 2) before generating a single line.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -discover &#34;rate limiter&#34; &amp;&amp; ./bin/gojig -inspect-pkg &#34;go.uber.org/ratelimit&#34; -goal &#34;take token&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_discover_package(query=&#34;rate limiter&#34;) -&gt; go_inspect_package(module_path=&#34;go.uber.org/ratelimit&#34;, query=&#34;take token&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">5. Workspace-wide symbol rename (0 LLM tokens)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">implement_go_feature (goal: &#39;rename OldSym to NewSym&#39;)</span>
+          
+        </div>
+        <div class="playbook-why">Triggers deterministic gopls rename across all packages with 0 generation tokens and 0 missed callers.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -workspace sandboxes/01_task_service -goal &#34;rename CreateTask to AddTask&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>implement_go_feature(goal=&#34;rename CreateTask to AddTask&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">6. Subtle test or runtime state bug</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_debug_snapshot</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_verify_and_autofix</span>
+          
+        </div>
+        <div class="playbook-why">Captures exact runtime locals, arguments, and stack frame in one non-blocking Delve shot.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span># Triggered automatically on Phase 3 test failures, or invoke via MCP:</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_debug_snapshot(test_name=&#34;TestCreateTaskEmptyTitle&#34;, file=&#34;service.go&#34;, line=42)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">7. Turn a PR review comment into a permanent guardrail</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_add_style_rule (with canonical_example)</span>
+          
+        </div>
+        <div class="playbook-why">Enforces the rule at 0 tokens until violated, and injects the real exemplar file only when the model trips on it.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -explain -workspace /path/to/repo -explain-scope=rules</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_add_style_rule(ruleguard_name=&#34;noStdLog&#34;, ruleguard_pattern=&#34;log.Printf($*_)&#34;, ruleguard_message=&#34;Use logr.Infof instead&#34;, canonical_example=&#34;watchdog/alerting.go&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">8. Incremental legacy refactoring &amp; living Antora docs (Reverse MCP Interview)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">implement_go_feature</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_doc_next_slice</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_doc_commit_slice</span>
+          
+        </div>
+        <div class="playbook-why">Refactor or add Go doc comments to legacy packages (revive shrinks .clef/baseline.json automatically), then let gojig inspect the updated AST at 0 tokens, ask trait-driven questions, verify symbols, and render Antora AsciiDoc (.adoc) pages &#43; evidence.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -workspace sandboxes/01_task_service -doc-next &amp;&amp; make docs-serve</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>implement_go_feature(goal=&#34;Add Go doc comments to exported symbols in service.go&#34;) -&gt; go_doc_next_slice() -&gt; go_doc_commit_slice(answer_json=&#34;...&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">9. Audit contracts/security and prepare a verified Pull Request (Zero AI Slop)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_audit_contracts</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_doc_next_slice</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_prepare_pr</span>
+          
+        </div>
+        <div class="playbook-why">Runs 0-token OpenAPI, SQL, secret, and benchmark checks, confirms living docs are fresh, and generates an evidence-backed PR draft requiring human sign-off.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -workspace /path/to/repo -audit &amp;&amp; ./bin/gojig -workspace /path/to/repo -prepare-pr -pr-title &#34;fix: handle sql.ErrNoRows&#34;</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_audit_contracts() -&gt; go_prepare_pr(title=&#34;fix: handle sql.ErrNoRows&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">10. Contract-First API (OpenAPI) &amp; SQL (sqlc) generation with spec-first walls</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_init_workspace</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_generate_contracts</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">implement_go_feature</span>
+          
+        </div>
+        <div class="playbook-why">Generates ServerInterface, DTOs, and type-safe SQL Querier at 0 tokens from openapi.yaml and queries.sql, and installs .clef/contract_first.go &#43; .clef/anti_stubs.go walls so the LLM edits specs instead of boilerplate or hollow stubs.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -init -workspace /path/to/repo &amp;&amp; ./bin/gojig -generate-contracts -enforce-contract-rules -workspace /path/to/repo</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_init_workspace() -&gt; go_generate_contracts(enforce_rules=true) -&gt; implement_go_feature(goal=&#34;Implement new handler method&#34;)</div>
+        </div>
+        
+      </div>
+      
+      <div class="playbook">
+        <div class="playbook-title">11. Natural-language low-VRAM workflow (12 GB GPU, 1 file per turn)</div>
+        <div class="tool-chain">
+          
+            
+            <span class="tool-chip">go_guide</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_set_phase</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_verify_and_autofix</span>
+          
+            <span class="flow-arrow">→</span>
+            <span class="tool-chip">go_audit_contracts</span>
+          
+        </div>
+        <div class="playbook-why">Cuts MCP schema overhead from 21 tools to 6 per phase (~65% token savings), embeds surgical ±5-line snippets &#43; HATEOAS NEXT_STEP in every failure, and catches deadlocks in 20s via -race -timeout 20s.</div>
+        
+        <div class="playbook-examples">
+          <div class="ex-block"><span class="ex-label">CLI</span>./bin/gojig -serve-mcp -mcp-phase build -workspace /path/to/repo</div>
+          <div class="ex-block"><span class="ex-label">MCP / Chat</span>go_guide(intent=&#34;implementar orquestador de sagas&#34;) -&gt; edit 1 file -&gt; go_verify_and_autofix() -&gt; go_audit_contracts()</div>
+        </div>
+        
+      </div>
+      
+    </div>
+  </section>
+
+  <section>
+    <details>
+      <summary>Mermaid Source (paste into GitHub, VS Code, Obsidian, or Slidev)</summary>
+      <pre id="mermaid-src">flowchart TD
+    classDef active fill:#14532d,stroke:#22c55e,color:#f0fdf4,stroke-width:1.5px
+    classDef ondemand fill:#78350f,stroke:#f59e0b,color:#fffbeb,stroke-width:1.5px
+    classDef degraded fill:#7c2d12,stroke:#fb923c,color:#fff7ed,stroke-width:1.5px
+    classDef inactive fill:#1e293b,stroke:#64748b,color:#cbd5e1,stroke-dasharray:4 4
+    classDef outcome fill:#1e3a8a,stroke:#60a5fa,color:#eff6ff,stroke-width:2px
+
+    GOAL([&#34;Goal / Prompt&#34;])
+    subgraph P1[&#34;Phase 1: Plan&#34;]
+        direction LR
+        G_decision_router[&#34;Decision Router&#34;]:::active
+        G_gopls_rename[&#34;gopls rename (0-tok)&#34;]:::active
+        G_decision_router --&gt; G_gopls_rename
+        G_gopls_refs[&#34;gopls Symbol Graph&#34;]:::active
+        G_gopls_rename --&gt; G_gopls_refs
+        G_topological_dag[&#34;Package DAG&#34;]:::active
+        G_gopls_refs --&gt; G_topological_dag
+    end
+    GOAL --&gt; G_decision_router
+    subgraph P2[&#34;Phase 2: Apply&#34;]
+        direction LR
+        G_git_transaction[&#34;Git Snapshot / Rollback&#34;]:::active
+        G_ast_skeleton_contracts[&#34;AST Skeleton (6KB cap)&#34;]:::active
+        G_git_transaction --&gt; G_ast_skeleton_contracts
+        G_fuzzy_patch_goimports[&#34;Fuzzy Patch &#43; goimports&#34;]:::active
+        G_ast_skeleton_contracts --&gt; G_fuzzy_patch_goimports
+        G_interface_satisfaction[&#34;MissingMethod Stubs&#34;]:::active
+        G_fuzzy_patch_goimports --&gt; G_interface_satisfaction
+    end
+    G_topological_dag --&gt; G_git_transaction
+    subgraph P3[&#34;Phase 3: Verify&#34;]
+        direction LR
+        G_gopls_diagnostics[&#34;1. gopls compile&#34;]:::active
+        G_go_vet[&#34;1.5 go vet&#34;]:::active
+        G_gopls_diagnostics --&gt; G_go_vet
+        G_golangci_ruleguard[&#34;1.5b lint &#43; ruleguard&#34;]:::active
+        G_go_vet --&gt; G_golangci_ruleguard
+        G_ssa_nilness_alignment[&#34;1.6 SSA nilness&#34;]:::active
+        G_golangci_ruleguard --&gt; G_ssa_nilness_alignment
+        G_tdd_coverage[&#34;2. TDD &#43; Coverage&#34;]:::active
+        G_ssa_nilness_alignment --&gt; G_tdd_coverage
+        G_test_race_leaks[&#34;3. test -race &#43; leaks&#34;]:::active
+        G_tdd_coverage --&gt; G_test_race_leaks
+        G_mutation_gremlins[&#34;3.5 gremlins&#34;]:::active
+        G_test_race_leaks --&gt; G_mutation_gremlins
+        G_short_fuzzing[&#34;3.6 go test -fuzz&#34;]:::ondemand
+        G_mutation_gremlins --&gt; G_short_fuzzing
+        G_escape_and_benchmarks[&#34;3.7 escape &#43; bench&#34;]:::active
+        G_short_fuzzing --&gt; G_escape_and_benchmarks
+    end
+    G_interface_satisfaction --&gt; G_gopls_diagnostics
+    subgraph P4[&#34;Phase 4: Deliver&#34;]
+        direction LR
+        G_openapi_and_db_contracts[&#34;OpenAPI &#43; SQL Safety&#34;]:::ondemand
+        G_security_secret_scanner[&#34;Secret &amp; Vuln Scan&#34;]:::active
+        G_openapi_and_db_contracts --&gt; G_security_secret_scanner
+        G_living_docs_and_pr_gate[&#34;Living Docs &#43; PR Gate&#34;]:::ondemand
+        G_security_secret_scanner --&gt; G_living_docs_and_pr_gate
+    end
+    G_escape_and_benchmarks --&gt; G_openapi_and_db_contracts
+    RECEIPT([&#34;Commit &#43; Guardrail Receipt / Rollback&#34;]):::outcome
+    G_living_docs_and_pr_gate --&gt; RECEIPT
+    subgraph XC[&#34;Cross-Cutting Safety &amp; Telemetry&#34;]
+        direction LR
+        G_delve_and_stagnation[&#34;Delve &#43; Stagnation &#43; Traces&#34;]:::active
+    end
+    subgraph DAG[&#34;Workspace Package DAG (leaf -&gt; root)&#34;]
+        direction LR
+        PKG_0[&#34;debug&#34;]
+        PKG_1[&#34;metrics&#34;]
+        PKG_0 --&gt; PKG_1
+        PKG_2[&#34;decision&#34;]
+        PKG_1 --&gt; PKG_2
+        PKG_3[&#34;pkgs&#34;]
+        PKG_2 --&gt; PKG_3
+        PKG_4[&#34;embeddings&#34;]
+        PKG_3 --&gt; PKG_4
+        PKG_5[&#34;lsp&#34;]
+        PKG_4 --&gt; PKG_5
+        PKG_6[&#34;mcp&#34;]
+        PKG_5 --&gt; PKG_6
+        PKG_7[&#34;slm&#34;]
+        PKG_6 --&gt; PKG_7
+        PKG_8[&#34;agent&#34;]
+        PKG_7 --&gt; PKG_8
+        PKG_9[&#34;main&#34;]
+        PKG_8 --&gt; PKG_9
+        PKG_10[&#34;main&#34;]
+        PKG_9 --&gt; PKG_10
+        PKG_11[&#34;concurrency&#34;]
+        PKG_10 --&gt; PKG_11
+        PKG_12[&#34;domain&#34;]
+        PKG_11 --&gt; PKG_12
+        PKG_13[&#34;repo&#34;]
+        PKG_12 --&gt; PKG_13
+        PKG_14[&#34;service&#34;]
+        PKG_13 --&gt; PKG_14
+        PKG_15[&#34;main&#34;]
+        PKG_14 --&gt; PKG_15
+    end
+</pre>
+      <button class="copy-btn" onclick="copyMermaid()">Copy Mermaid</button>
+    </details>
+  </section>
+</div>
+<script>
+function filterCards(cat, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#guardrail-cards .card').forEach(c => {
+    c.style.display = (cat === 'all' || c.dataset.cat === cat) ? '' : 'none';
+  });
+}
+function filterRules(q) {
+  const needle = q.toLowerCase();
+  document.querySelectorAll('#rule-list .rule-item').forEach(li => {
+    li.style.display = li.textContent.toLowerCase().includes(needle) ? '' : 'none';
+  });
+}
+function copyMermaid() {
+  const txt = document.getElementById('mermaid-src').textContent;
+  if (navigator.clipboard) { navigator.clipboard.writeText(txt); }
+}
+</script>
+</body>
+</html>

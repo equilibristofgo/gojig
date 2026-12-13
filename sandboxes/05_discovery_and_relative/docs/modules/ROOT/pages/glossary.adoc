@@ -1,0 +1,17 @@
+= 05_discovery_and_relative — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-apigateway]]
+APIGateway::
+_[struct]_ in xref:main.adoc[`main`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/05_discovery_and_relative/gateway.go#L15[`gateway.go:15`,window=_blank]) — APIGateway simulates an HTTP gateway with rate limiting and JWT validation.
+
+[[term-tokenbucketlimiter]]
+TokenBucketLimiter::
+_[interface]_ in xref:main.adoc[`main`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/05_discovery_and_relative/gateway.go#L10[`gateway.go:10`,window=_blank]) — TokenBucketLimiter defines the contract for taking rate-limited tokens.
+

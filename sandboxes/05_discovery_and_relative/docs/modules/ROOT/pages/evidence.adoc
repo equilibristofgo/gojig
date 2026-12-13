@@ -1,0 +1,53 @@
+= 05_discovery_and_relative — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:main.adoc[`pkg:main`] | fresh | `07bfbe755650` | PASS (0 unknown symbols) | `2026-12-13 10:52:38`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:main` | `mcp-interview` | `host-llm` | 410 | 120 | 0.82s
+| *Total* | — | — | *410* | *120* | *0.82s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *100.0%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/05_discovery_and_relative/gateway.go#L20[`gateway.go:20`,window=_blank] | `NewAPIGateway` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/05_discovery_and_relative/gateway.go#L27[`gateway.go:27`,window=_blank] | `HandleRequest` | `100.0%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: none
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 4 across 1 package(s)
+* *AST traits detected*: 1
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

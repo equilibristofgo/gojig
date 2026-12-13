@@ -1,0 +1,12 @@
+= Package `reportproxy`
+:gojig-slice: pkg:11_proxy
+:gojig-ast-hash: 2f2918b3e7ec
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$11-proxy-facts.adoc[]

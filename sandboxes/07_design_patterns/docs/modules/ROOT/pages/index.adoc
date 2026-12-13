@@ -1,0 +1,62 @@
+= 07_design_patterns — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `07_design_patterns` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 13 | 0 | 0 | 13
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:01-strategy.adoc[`simuduck`] | `01_strategy` | missing | `3a0e582135fa` | _Pending interview (`go_doc_next_slice`)_
+| xref:02-decorator.adoc[`starbuzz`] | `02_decorator` | missing | `88c3e5b05fad` | _Pending interview (`go_doc_next_slice`)_
+| xref:03-state.adoc[`gumball`] | `03_state` | missing | `cf07c02f8eaa` | _Pending interview (`go_doc_next_slice`)_
+| xref:04-observer.adoc[`weather`] | `04_observer` | missing | `84e4b2aa7e23` | _Pending interview (`go_doc_next_slice`)_
+| xref:05-singleton.adoc[`boiler`] | `05_singleton` | missing | `ef9c889687d0` | _Pending interview (`go_doc_next_slice`)_
+| xref:06-command.adoc[`remote`] | `06_command` | missing | `8a2a1a491611` | _Pending interview (`go_doc_next_slice`)_
+| xref:07-factory.adoc[`pizzastore`] | `07_factory` | missing | `b6f5ee290f0a` | _Pending interview (`go_doc_next_slice`)_
+| xref:08-adapter.adoc[`duckadapter`] | `08_adapter` | missing | `a3df2abff768` | _Pending interview (`go_doc_next_slice`)_
+| xref:09-template-method.adoc[`beverage`] | `09_template_method` | missing | `e7dfc0c338a6` | _Pending interview (`go_doc_next_slice`)_
+| xref:10-facade.adoc[`hometheater`] | `10_facade` | missing | `ce3691027fdf` | _Pending interview (`go_doc_next_slice`)_
+| xref:11-proxy.adoc[`reportproxy`] | `11_proxy` | missing | `2f2918b3e7ec` | _Pending interview (`go_doc_next_slice`)_
+| xref:12-composite.adoc[`menutree`] | `12_composite` | missing | `df97ca113937` | _Pending interview (`go_doc_next_slice`)_
+| xref:generic-rules.adoc[`gofgeneric`] | `generic_rules` | missing | `e4578522e78d` | _Pending interview (`go_doc_next_slice`)_
+|===
+
+== Package Dependency DAG (Leaf → Root)
+
+Packages are interviewed and documented in topological order so lower layers establish contracts first:
+
+. xref:01-strategy.adoc[`simuduck`] (`01_strategy`) — _leaf package (0 internal deps)_
+. xref:02-decorator.adoc[`starbuzz`] (`02_decorator`) — _leaf package (0 internal deps)_
+. xref:03-state.adoc[`gumball`] (`03_state`) — _leaf package (0 internal deps)_
+. xref:04-observer.adoc[`weather`] (`04_observer`) — _leaf package (0 internal deps)_
+. xref:05-singleton.adoc[`boiler`] (`05_singleton`) — _leaf package (0 internal deps)_
+. xref:06-command.adoc[`remote`] (`06_command`) — _leaf package (0 internal deps)_
+. xref:07-factory.adoc[`pizzastore`] (`07_factory`) — _leaf package (0 internal deps)_
+. xref:08-adapter.adoc[`duckadapter`] (`08_adapter`) — _leaf package (0 internal deps)_
+. xref:09-template-method.adoc[`beverage`] (`09_template_method`) — _leaf package (0 internal deps)_
+. xref:10-facade.adoc[`hometheater`] (`10_facade`) — _leaf package (0 internal deps)_
+. xref:11-proxy.adoc[`reportproxy`] (`11_proxy`) — _leaf package (0 internal deps)_
+. xref:12-composite.adoc[`menutree`] (`12_composite`) — _leaf package (0 internal deps)_
+. xref:generic-rules.adoc[`gofgeneric`] (`generic_rules`) — _leaf package (0 internal deps)_

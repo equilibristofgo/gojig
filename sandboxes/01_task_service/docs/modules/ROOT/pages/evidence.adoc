@@ -1,0 +1,56 @@
+= 01_task_service — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:baseproject.adoc[`pkg:baseproject`] | fresh | `ec044e1af09e` | PASS (0 unknown symbols) | `2026-12-13 10:15:08`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:baseproject` | `mcp-interview` | `host-llm` | 680 | 210 | 1.45s
+| *Total* | — | — | *680* | *210* | *1.45s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *100.0%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L33[`service.go:33`,window=_blank] | `NewMemoryTaskService` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L41[`service.go:41`,window=_blank] | `CreateTask` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L63[`service.go:63`,window=_blank] | `GetTask` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L75[`service.go:75`,window=_blank] | `ListTasks` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L87[`service.go:87`,window=_blank] | `CompleteTask` | `100.0%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: none
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 10 across 1 package(s)
+* *AST traits detected*: 5
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

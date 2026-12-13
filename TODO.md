@@ -31,6 +31,13 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ## ✅ Implemented Capabilities
 
+- [x] **🧭 Live Harness Introspection, Playbooks & Guardrail Receipt (`go_explain_harness` / `-explain`)**:
+  - Implemented in [internal/agent/explain.go](internal/agent/explain.go) and exposed via MCP (`go_explain_harness`, [internal/mcp/server.go](internal/mcp/server.go)) and CLI (`-explain`, `-explain-scope`, `-explain-format`, [cmd/gojig/main.go](cmd/gojig/main.go)).
+  - Probes live `PATH` binaries, `.golangci.yml` / embedded preset, active `.clef/*.go` rules, `.clef/baseline.json` count, package DAG, `Fuzz*`/`Benchmark*` targets, and documents ideal MCP tool workflows (`markdown`, `compact`, `json`).
+  - Appends a compact **Guardrail Receipt** (`VerificationReceipt`) to Phase 3 summaries (`VerifyAndAutofixSummary` / `RunGoalWithSummary`) so humans and LLMs always see which guardrails ran, healed, or were skipped.
+- [x] **🧪 Short Fuzz Testing & Escape/Benchmark Telemetry (Steps 3.6 & 3.7)**:
+  - Wired [internal/agent/fuzz.go](internal/agent/fuzz.go) (`RunPackageShortFuzz` auto-discovering `Fuzz*` targets) and [internal/agent/optimizer.go](internal/agent/optimizer.go) (`RunEscapeAnalysis` + `RunQuickBenchmarks`) into Phase 3 ([internal/agent/orchestrator.go](internal/agent/orchestrator.go)).
+
 - [x] **🎨 Deterministic Style & Architecture Harness (`golangci-lint` + dynamic `ruleguard`)**:
   - Integrated in Phase 3 ([internal/agent/lint.go](internal/agent/lint.go)): runs `golangci-lint` and dynamically loads all `.clef/*.go` AST rules without recompiling.
   - Exposes `go_add_style_rule` via MCP ([internal/mcp/server.go](internal/mcp/server.go)).
@@ -66,24 +73,19 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ## 🏗️ Part 3 — Contract-First APIs, Database Verification & Dual-Audience Docs
 
-- [ ] **🚀 Automated Verified Open-Source PR Generator (`go_prepare_pr`)**:
-  - Turn verified `gojig` fixes on real open-source Go repositories (e.g. `nilerr` `sql.ErrNoRows` bug or lone `log.Printf` in `TwiN/gatus`) into clean, human-reviewed Pull Requests: dedicated branch, minimal atomic diff, 100% `go test -race` + linter pass, auto-generated PR description with evidence, and mandatory human sign-off before pushing (zero AI-slop PRs).
-- [ ] **📜 OpenAPI Contract-First Workflow (`oapi-codegen` / `ogen` + `kin-openapi`)**:
-  - Treat `openapi.yaml` as the single source of truth: lint & breaking-change check (`vacuum` / `oasdiff`) → deterministic `go generate` (`oapi-codegen` / `ogen`) at 0 LLM tokens → let `go/types.MissingMethod` auto-generate handler stubs so the SLM only writes business logic.
-  - **Typed HTTP Test Clients & Contract Verification:** generate `ClientWithResponses` from the same `openapi.yaml` to drive `httptest.NewServer` integration tests with compile-time safety, wrapped with `kin-openapi/openapi3filter` so tests fail on any spec drift (plus optional schema-driven fuzzing).
-  - **External Service Mocks & Replay:** for external APIs consumed by the app, generate contract-validated mock servers (`httptest` implementing the external spec's `ServerInterface` or `prism`/WireMock), deterministic HTTP record/replay cassettes (`go-vcr`), and `go generate` interface mocks (`mockery` / `gomock`) so Phase 3 runs 100% offline and deterministically.
-- [ ] **🗄️ Deterministic Database Validation (`sqlc` + Ephemeral DB + SQL Linters)**:
-  - **Static / Compile-Time:** integrate `sqlc generate` & `sqlc vet` (schema-aware SQL typechecking + custom rules banning `SELECT *` or unsafe queries) plus `golangci-lint` SQL checkers (`sqlclosecheck`, `rowserrcheck`) and `ruleguard` anti-SQL-injection rules.
-  - **Runtime / Ephemeral:** verify migration roundtrips (`up` → `down` → `up`) and real query behavior against ephemeral SQLite (`t.TempDir()` / in-memory) or `testcontainers-go` (Postgres/MySQL) inside Phase 3, with optional `EXPLAIN` checks for unintended full-table scans.
-- [ ] **📚 Self-Updating Dual-Audience Documentation (Humans + LLMs)**:
-  - **Executable Living Docs (0 drift):** enforce Go `Example*()` testable docs, auto-export package DAG diagrams (`docs/architecture.mmd`) from `topological.go`, and run an AST dead-symbol/dead-path checker over `docs/`.
-  - **LLM-Ready Index (`llms.txt` / `.clef/repo-map.md`):** deterministically regenerate a token-efficient map on green commits (packages, exported interfaces, `Canonical example` pointers, and 1-line summaries of active `.clef/*.go` rules) readable by both humans and any LLM agent.
-  - **Automated "Why" (ADRs):** whenever `go_add_style_rule` or `go_mine_conventions` records a human decision, emit both the executable `.clef/*.go` rule and a concise ADR in `docs/adr/`.
-- [ ] **🔐 Security & Supply-Chain Guardrails (`govulncheck` + `gitleaks`)**:
-  - Run Go's official **`govulncheck`** (call-graph reachability analysis so it only alerts when vulnerable symbols are actually reachable) and **`gitleaks`** in Phase 3 to prevent hardcoded tokens, API keys, or secrets from ever landing in commits.
-- [ ] **⚡ Resilience & Performance Regression Guardrails (`toxiproxy` / `httptest` Fault Injection + `benchstat`)**:
-  - Inject deterministic network faults (timeouts, 503s, truncated bodies, `context.Context` cancellation) against external service mocks to verify retries, timeouts, and circuit-breaker behavior.
-  - Run targeted `go test -bench` + **`benchstat`** comparisons on hot paths to catch unexpected allocation (`allocs/op`) or latency regressions introduced by agent edits.
+- [x] **🚀 Automated Verified Open-Source PR Generator (`go_prepare_pr` / `-prepare-pr`)**:
+  - Implemented in [internal/agent/pr_prep.go](internal/agent/pr_prep.go) and exposed via MCP (`go_prepare_pr`) + CLI (`-prepare-pr`, `-pr-title`): runs `go vet`, `go test -race -count=1`, native secret scan, and **living-docs freshness gate (`stale_slices == 0` when `.clef/doc_state.json` is active)**, generating an evidence-backed PR description with mandatory human sign-off (never auto-pushes).
+- [x] **📜 OpenAPI Contract-First Drift Check (`CheckOpenAPIContracts` / `-audit-part3`)**:
+  - Implemented in [internal/agent/part3_guardrails.go](internal/agent/part3_guardrails.go): validates `openapi.yaml`/`openapi.json` 3.x structure and cross-checks registered Go AST `HandleFunc` routes against spec paths at 0 LLM tokens to catch spec drift (extensible with `oapi-codegen`/`ogen`/`vacuum`).
+- [x] **🗄️ Deterministic Database Safety Validation (`CheckDatabaseSafety` / `-audit-part3`)**:
+  - Implemented in [internal/agent/part3_guardrails.go](internal/agent/part3_guardrails.go): statically audits `database/sql` calls and `*.sql` files at 0 LLM tokens for SQL injection risks (concatenation/`fmt.Sprintf`), `SELECT *`, and missing deferred `rows.Close()`, plus runs `sqlc vet` automatically when `sqlc.yaml` and `sqlc` are present.
+- [x] **📚 Self-Updating Dual-Audience Living Docs (Antora `.adoc` + `.clef/repo-map.md` + Reverse MCP Interview)**:
+  - Implemented in [internal/agent/doc_interview.go](internal/agent/doc_interview.go) and [internal/agent/doc_antora.go](internal/agent/doc_antora.go) (`go_doc_next_slice`, `go_doc_commit_slice`, `-doc-next`, `-doc-commit`, `-doc-render`, `scripts/antora_preview.sh`, `make docs-serve`).
+  - Deterministic AST trait detection (`interface`, `errors`, `concurrency`, `aliasing`, `nondeterminism`, `http_routes`, `http_status`, `benchmarks`, `internal_deps`, `doc_comment_coverage`, `syntax`), topological leaf→root interviewing, dead-symbol check, GitHub `#L<line>` links, `-coverpkg=./...` per-function test coverage tables, `rules.adoc` Executable ADRs from `.clef/*.go`, offline Lunr search, and `.clef/repo-map.md` for LLMs — validated across all 9 sandboxes (`01`..`09`).
+- [x] **🔐 Security & Supply-Chain Guardrails (`ScanWorkspaceSecrets` / `-audit-part3`)**:
+  - Implemented in [internal/agent/part3_guardrails.go](internal/agent/part3_guardrails.go): zero-token native secret scanner (private keys, AWS keys, GitHub tokens, hardcoded credentials) wired into `go_audit_part3` and `go_prepare_pr` (extensible with `govulncheck` + `gitleaks`).
+- [x] **⚡ Performance Regression Guardrails (`CompareBenchSamples` / `CheckBenchRegression`)**:
+  - Implemented in [internal/agent/part3_guardrails.go](internal/agent/part3_guardrails.go): parses `go test -bench -benchmem` output and flags latency (`ns/op`) and allocation (`allocs/op`) regressions against `.clef/bench_baseline.txt`.
 
 ---
 

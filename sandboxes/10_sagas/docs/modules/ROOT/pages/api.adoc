@@ -1,0 +1,15 @@
+= Package `api`
+:gojig-slice: pkg:api
+:gojig-ast-hash: 6dce37dbe85d
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Contract-first HTTP `Server` (`NewServer`) exposing `POST /sagas/orders` and `GET /sagas/orders/\{id}` matching `openapi.yaml`.
+
+== Architecture & Layer Boundaries
+
+Thin HTTP adapter over `saga.OrderSagaOrchestrator` and `store.ErrSagaNotFound`; zero SQL or MQTT logic lives in the HTTP layer.
+
+include::partial$api-facts.adoc[]

@@ -62,6 +62,47 @@ func GenerateHumanPromptFile(workspaceDir string, ctx HumanPromptContext) (strin
 		sb.WriteString("```go\n" + ctx.UpstreamContracts + "\n```\n\n")
 	}
 
+	// Human Workbench Context: clickable links to living docs, glossary, active .clef rules, and test command (0 tokens)
+	sb.WriteString("## 🧭 Human Workbench Context (Quick Links)\n")
+	if absWS, err := filepath.Abs(workspaceDir); err == nil {
+		if repoMap := filepath.Join(absWS, ".clef", "repo-map.md"); fileExists(repoMap) {
+			sb.WriteString(fmt.Sprintf("* **Repo Map (DAG + Exports + Rules):** [`.clef/repo-map.md`](file://%s)\n", repoMap))
+		}
+		if glossary := filepath.Join(absWS, "docs", "modules", "ROOT", "pages", "glossary.adoc"); fileExists(glossary) {
+			sb.WriteString(fmt.Sprintf("* **Domain Glossary (Antora):** [`glossary.adoc`](file://%s)\n", glossary))
+		}
+		if rules := ParseClefRuleADRs(absWS); len(rules) > 0 {
+			sb.WriteString(fmt.Sprintf("* **Active `.clef/*.go` Architecture Rules (%d):**\n", len(rules)))
+			limit := len(rules)
+			if limit > 8 {
+				limit = 8
+			}
+			for _, r := range rules[:limit] {
+				ruleAbs := filepath.Join(absWS, r.File)
+				msg := r.ReportMessage
+				if msg == "" {
+					msg = r.DocComment
+				}
+				sb.WriteString(fmt.Sprintf("  - [`%s` (`%s:%d`)](file://%s#L%d): %s\n", r.Name, r.File, r.Line, ruleAbs, r.Line, msg))
+			}
+		}
+		if state, err := LoadDocState(absWS); err == nil && len(state.Slices) > 0 {
+			targetDir := filepath.ToSlash(filepath.Dir(ctx.TargetFile))
+			for _, rec := range state.Slices {
+				if rec.RelDir == "." || strings.HasSuffix(targetDir, "/"+rec.RelDir) || targetDir == rec.RelDir {
+					if strings.TrimSpace(rec.Answer.Summary) != "" {
+						sb.WriteString(fmt.Sprintf("* **Living Doc Summary (`%s`):** %s\n", rec.SliceID, strings.TrimSpace(rec.Answer.Summary)))
+					}
+					if caveats, ok := rec.Answer.Answers["concurrency_caveats"]; ok && strings.TrimSpace(caveats) != "" {
+						sb.WriteString(fmt.Sprintf("* **Known Caveats (`%s`):** %s\n", rec.SliceID, strings.TrimSpace(caveats)))
+					}
+					break
+				}
+			}
+		}
+	}
+	sb.WriteString("* **Fast local check:** `go test -v -race ./...`\n\n")
+
 	sb.WriteString("## ✍️ Instructions for Developer\n")
 	sb.WriteString("1. Open the file in your IDE: [`" + filepath.Base(ctx.TargetFile) + "`](file://" + ctx.TargetFile + ")\n")
 	if len(ctx.ReferencingFiles) > 0 {
@@ -77,6 +118,11 @@ func GenerateHumanPromptFile(workspaceDir string, ctx HumanPromptContext) (strin
 
 	err := os.WriteFile(filePath, []byte(sb.String()), 0644)
 	return filePath, err
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // WaitForHumanConfirmation prints prompt instructions to stdout and blocks until Enter is pressed

@@ -1,0 +1,41 @@
+= Package `httpapi`
+:gojig-slice: pkg:httpapi
+:gojig-ast-hash: 968df708d2b9
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Implements an in-memory JSON HTTP API for managing `User` records via `Server` (`NewServer`) backed by a `UserStore` (`NewMemoryUserStore`).
+
+== Contract & Implementation
+
+`UserStore` defines `Create`, `Get`, `List`, and `FilterByPriority` over `User`. `MemoryUserStore` stores users in an in-memory map and validates non-empty `Email`, `Age >= 18`, and `Priority` (`low`, `medium`, or `high`).
+
+== Error Semantics
+
+`MemoryUserStore.Create` returns `ErrInvalidEmail` when `Email` is empty (plus inline errors for age under 18 or invalid priority). `MemoryUserStore.Get` returns `ErrUserNotFound` when no user exists for the requested ID.
+
+== Concurrency & Caveats
+
+`MemoryUserStore` guards map access with `sync.RWMutex`. `Get`, `List`, and `FilterByPriority` return live `*User` pointers from the internal map (mutating them externally is not concurrency-safe), and `List`/`FilterByPriority` iterate over a Go `map` with non-deterministic order.
+
+== HTTP Endpoints & Payloads
+
+`Server` implements `http.Handler` (`ServeHTTP`) with four JSON routes:
+
+* `GET /users` (`handleListUsers`): returns `200 OK` with a JSON array of `User`.
+* `POST /users` (`handleCreateUser`): decodes a JSON `User` (defaulting `ID` to `usr-1`), validates via `Create`, and returns `http.StatusCreated` (201) or `http.StatusBadRequest` (400) on malformed JSON or validation failure.
+* `GET /users/\{id}` (`handleGetUser`): looks up the user by path suffix and returns `200 OK` JSON or `http.StatusNotFound` (404) if missing.
+* `GET /users/priority/?priority=...` (`handleFilterByPriority`): requires the `priority` query parameter (`http.StatusBadRequest` if missing), returns `200 OK` JSON array of matching users, or `http.StatusInternalServerError` (500) on store error.
+
+== Usage Example
+
+[source,go]
+----
+store := NewMemoryUserStore()
+srv := NewServer(store)
+_ = http.ListenAndServe(":8080", srv)
+----
+
+include::partial$httpapi-facts.adoc[]

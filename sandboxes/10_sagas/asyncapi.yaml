@@ -1,0 +1,27 @@
+asyncapi: 3.0.0
+info:
+  title: Order Saga MQTT Channels
+  version: 1.0.0
+  description: Event-driven MQTT topics connecting Order Saga Orchestrator, Inventory, and Payment microservices.
+channels:
+  orders/created:
+    address: orders/created
+    description: Emitted when a new order saga is accepted via HTTP.
+  inventory/reserve:
+    address: inventory/reserve
+    description: Command sent to Inventory service to reserve stock.
+  inventory/reserved:
+    address: inventory/reserved
+    description: Confirmation that stock reservation succeeded.
+  inventory/compensate:
+    address: inventory/compensate
+    description: Compensation command releasing reserved stock when payment fails.
+  payment/charge:
+    address: payment/charge
+    description: Command sent to Payment service to charge the customer.
+  payment/succeeded:
+    address: payment/succeeded
+    description: Confirmation that payment succeeded.
+  payment/failed:
+    address: payment/failed
+    description: Event emitted when payment fails, triggering saga compensation.

@@ -9,6 +9,9 @@ const (
 	ChunkInterface ChunkType = "interface"
 	ChunkStruct    ChunkType = "struct"
 	ChunkTypeDecl  ChunkType = "type"
+	ChunkLivingDoc ChunkType = "living_doc"
+	ChunkGlossary  ChunkType = "glossary"
+	ChunkRepoMap   ChunkType = "repo_map"
 )
 
 // CodeChunk represents an extracted, self-contained semantic unit of Go code.

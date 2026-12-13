@@ -21,19 +21,62 @@ var (
 )
 
 type traceEntry struct {
-	Timestamp    string   `json:"ts"`
-	Model        string   `json:"model"`
-	Stream       bool     `json:"stream"`
-	ToolsCount   int      `json:"tools_count"`
-	ToolNames    []string `json:"tool_names,omitempty"`
-	Status       int      `json:"status"`
-	PromotedTool string   `json:"promoted_tool,omitempty"`
-	PromotedArgs string   `json:"promoted_args,omitempty"`
-	EvalOK       *bool    `json:"eval_ok,omitempty"`
-	EvalReason   string   `json:"eval_reason,omitempty"`
-	JudgeVerdict string   `json:"judge_verdict,omitempty"`
-	NativeTools  int      `json:"native_tool_calls"`
-	RawContent   string   `json:"raw_content,omitempty"`
+	Timestamp         string `json:"ts"`
+	LatencyMS         int64  `json:"latency_ms,omitempty"`
+	Model             string `json:"model"`
+	Stream            bool   `json:"stream"`
+	ToolsCount        int    `json:"tools_count"`
+	ToolNames         []string `json:"tool_names,omitempty"`
+	Status            int    `json:"status"`
+	PromotedTool      string `json:"promoted_tool,omitempty"`
+	PromotedArgs      string `json:"promoted_args,omitempty"`
+	EvalOK            *bool  `json:"eval_ok,omitempty"`
+	EvalReason        string `json:"eval_reason,omitempty"`
+	JudgeVerdict      string `json:"judge_verdict,omitempty"`
+	NativeTools       int    `json:"native_tool_calls"`
+	RawContent        string `json:"raw_content,omitempty"`
+	RequestMessages   any    `json:"request_messages,omitempty"`
+	ResponseContent   string `json:"response_content,omitempty"`
+	ResponseReasoning string `json:"response_reasoning,omitempty"`
+	ResponseToolCalls any    `json:"response_tool_calls,omitempty"`
+	Usage             any    `json:"usage,omitempty"`
+}
+
+func extractSSEMessage(sseBytes []byte) (content string, reasoning string, toolCalls []any, usage any) {
+	var contentBuf, reasonBuf strings.Builder
+	for _, line := range strings.Split(string(sseBytes), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			continue
+		}
+		var chunk map[string]any
+		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+			continue
+		}
+		if u, ok := chunk["usage"]; ok && u != nil {
+			usage = u
+		}
+		choices, _ := chunk["choices"].([]any)
+		if len(choices) == 0 {
+			continue
+		}
+		c0, _ := choices[0].(map[string]any)
+		delta, _ := c0["delta"].(map[string]any)
+		if s, ok := delta["content"].(string); ok {
+			contentBuf.WriteString(s)
+		}
+		if s, ok := delta["reasoning_content"].(string); ok {
+			reasonBuf.WriteString(s)
+		}
+		if tcs, ok := delta["tool_calls"].([]any); ok && len(tcs) > 0 {
+			toolCalls = append(toolCalls, tcs...)
+		}
+	}
+	return contentBuf.String(), reasonBuf.String(), toolCalls, usage
 }
 
 // evaluateToolCall validates a promoted tool call against the declared OpenAI
@@ -179,6 +222,7 @@ func main() {
 	listenAddr := flag.String("listen", "127.0.0.1:8001", "Address to listen on")
 	upstreamURL := flag.String("upstream", "http://127.0.0.1:8000", "OVMS upstream base URL")
 	traceFile := flag.String("trace-file", "", "Optional JSONL file to log every /chat/completions exchange")
+	logBodies := flag.Bool("log-bodies", false, "Include full request_messages, response_content, response_reasoning, tool_calls, and usage in trace-file")
 	evalEndpoint := flag.String("eval-endpoint", "", "Optional CPU judge OpenAI endpoint (e.g. Ranger-Mini 0.6B on llama.cpp CPU)")
 	evalModel := flag.String("eval-model", "ranger-mini", "Model name for optional CPU judge")
 	flag.Parse()
@@ -235,6 +279,7 @@ func main() {
 			delete(reqMap, "parallel_tool_calls")
 		}
 
+		reqStart := time.Now()
 		forwardBytes, _ := json.Marshal(reqMap)
 		upReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, *upstreamURL+r.URL.Path, bytes.NewReader(forwardBytes))
 		if err != nil {
@@ -255,16 +300,46 @@ func main() {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
+		latencyMS := time.Since(reqStart).Milliseconds()
 
 		if upResp.StatusCode != http.StatusOK || !hasTools || len(toolsSlice) == 0 {
-			appendTrace(*traceFile, traceEntry{
+			te := traceEntry{
 				Timestamp:  time.Now().Format(time.RFC3339),
+				LatencyMS:  latencyMS,
 				Model:      reqModel,
 				Stream:     clientWantsStream,
 				ToolsCount: len(toolsSlice),
 				ToolNames:  toolNames,
 				Status:     upResp.StatusCode,
-			})
+			}
+			if *logBodies {
+				te.RequestMessages = reqMap["messages"]
+				if clientWantsStream {
+					c, reas, tcs, u := extractSSEMessage(respBytes)
+					te.ResponseContent = c
+					te.ResponseReasoning = reas
+					te.ResponseToolCalls = tcs
+					te.Usage = u
+				} else {
+					var rm map[string]any
+					if json.Unmarshal(respBytes, &rm) == nil {
+						te.Usage = rm["usage"]
+						if ch, ok := rm["choices"].([]any); ok && len(ch) > 0 {
+							if c0, ok := ch[0].(map[string]any); ok {
+								if m, ok := c0["message"].(map[string]any); ok {
+									te.ResponseContent, _ = m["content"].(string)
+									te.ResponseReasoning, _ = m["reasoning_content"].(string)
+									if tcs, ok := m["tool_calls"].([]any); ok && len(tcs) > 0 {
+										te.NativeTools = len(tcs)
+										te.ResponseToolCalls = tcs
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			appendTrace(*traceFile, te)
 			w.Header().Set("Content-Type", upResp.Header.Get("Content-Type"))
 			w.WriteHeader(upResp.StatusCode)
 			_, _ = w.Write(respBytes)
@@ -284,12 +359,22 @@ func main() {
 		var promotedArgsStr string
 		var nativeTCCount int
 		var rawContentPreview string
+		var fullRespContent string
+		var fullRespReasoning string
+		var finalToolCalls any
 		if choices, ok := respMap["choices"].([]any); ok && len(choices) > 0 {
 			if c0, ok := choices[0].(map[string]any); ok {
 				if msg, ok := c0["message"].(map[string]any); ok {
 					existingTC, _ := msg["tool_calls"].([]any)
 					nativeTCCount = len(existingTC)
+					if nativeTCCount > 0 {
+						finalToolCalls = existingTC
+					}
+					if reas, ok := msg["reasoning_content"].(string); ok {
+						fullRespReasoning = reas
+					}
 					if content, ok := msg["content"].(string); ok {
+						fullRespContent = content
 						rawContentPreview = content
 						if len(rawContentPreview) > 600 {
 							rawContentPreview = rawContentPreview[:600] + "..."
@@ -309,7 +394,7 @@ func main() {
 								}
 								promotedArgsStr = argsStr
 								callID := fmt.Sprintf("call_%d", time.Now().UnixNano()%1_000_000)
-								msg["tool_calls"] = []any{
+								promotedSlice := []any{
 									map[string]any{
 										"id":   callID,
 										"type": "function",
@@ -319,6 +404,8 @@ func main() {
 										},
 									},
 								}
+								msg["tool_calls"] = promotedSlice
+								finalToolCalls = promotedSlice
 								msg["content"] = nil
 								c0["finish_reason"] = "tool_calls"
 								log.Printf("🔧 [TOOL-PROXY] Promoted Qwen JSON -> native tool_call: %s(%s)", tc.Name, argsStr)
@@ -331,6 +418,7 @@ func main() {
 
 		te := traceEntry{
 			Timestamp:   time.Now().Format(time.RFC3339),
+			LatencyMS:   latencyMS,
 			Model:       reqModel,
 			Stream:      clientWantsStream,
 			ToolsCount:  len(toolsSlice),
@@ -338,6 +426,13 @@ func main() {
 			Status:      upResp.StatusCode,
 			NativeTools: nativeTCCount,
 			RawContent:  rawContentPreview,
+			Usage:       respMap["usage"],
+		}
+		if *logBodies {
+			te.RequestMessages = reqMap["messages"]
+			te.ResponseContent = fullRespContent
+			te.ResponseReasoning = fullRespReasoning
+			te.ResponseToolCalls = finalToolCalls
 		}
 		if promotedTC != nil {
 			te.PromotedTool = promotedTC.Name
@@ -389,10 +484,35 @@ func main() {
 		msg, _ := c0["message"].(map[string]any)
 		finishReason, _ := c0["finish_reason"].(string)
 
-		if promotedTC != nil {
-			tcs := msg["tool_calls"].([]any)
-			tc0 := tcs[0].(map[string]any)
-			tc0["index"] = 0
+		if promotedTC != nil || nativeTCCount > 0 {
+			tcs, _ := msg["tool_calls"].([]any)
+			outTCs := make([]any, 0, len(tcs))
+			for idx, rawTC := range tcs {
+				if tcMap, ok := rawTC.(map[string]any); ok {
+					tcMap["index"] = idx
+					outTCs = append(outTCs, tcMap)
+				}
+			}
+			// If Qwen emitted preamble text alongside native tool_calls, emit it first
+			if content, ok := msg["content"].(string); ok && content != "" {
+				textChunk := map[string]any{
+					"id":      fmt.Sprintf("chatcmpl-%d", created),
+					"object":  "chat.completion.chunk",
+					"created": created,
+					"model":   modelName,
+					"choices": []any{
+						map[string]any{
+							"index": 0,
+							"delta": map[string]any{
+								"role":    "assistant",
+								"content": content,
+							},
+							"finish_reason": nil,
+						},
+					},
+				}
+				writeSSE(w, textChunk)
+			}
 			chunk := map[string]any{
 				"id":      fmt.Sprintf("chatcmpl-%d", created),
 				"object":  "chat.completion.chunk",
@@ -404,7 +524,7 @@ func main() {
 						"delta": map[string]any{
 							"role":       "assistant",
 							"content":    nil,
-							"tool_calls": []any{tc0},
+							"tool_calls": outTCs,
 						},
 						"finish_reason": nil,
 					},

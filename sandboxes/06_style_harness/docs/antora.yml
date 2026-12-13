@@ -1,0 +1,6 @@
+name: 06-style-harness
+title: 06_style_harness
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

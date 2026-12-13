@@ -1,0 +1,6 @@
+name: 09-online-store
+title: 09_online_store
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

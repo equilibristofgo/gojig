@@ -1,0 +1,29 @@
+= 01_task_service — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-erremptytitle]]
+ErrEmptyTitle::
+_[var]_ in xref:baseproject.adoc[`baseproject`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L14[`service.go:14`,window=_blank]) — ErrEmptyTitle is returned when CreateTask receives an empty title.
+
+[[term-errtasknotfound]]
+ErrTaskNotFound::
+_[var]_ in xref:baseproject.adoc[`baseproject`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L12[`service.go:12`,window=_blank]) — ErrTaskNotFound is returned when no task exists for the requested ID.
+
+[[term-memorytaskservice]]
+MemoryTaskService::
+_[struct]_ in xref:baseproject.adoc[`baseproject`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L26[`service.go:26`,window=_blank]) — MemoryTaskService is an in-memory, RWMutex-synchronized implementation of TaskService.
+
+[[term-task]]
+Task::
+_[struct]_ in xref:baseproject.adoc[`baseproject`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/model.go#L6[`model.go:6`,window=_blank]) — Task represents an item in the task management service.
+
+[[term-taskservice]]
+TaskService::
+_[interface]_ in xref:baseproject.adoc[`baseproject`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/01_task_service/service.go#L18[`service.go:18`,window=_blank]) — TaskService defines the contract for creating, retrieving, listing, and completing tasks.
+

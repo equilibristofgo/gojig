@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "workspace_name": "09_online_store",
+  "slices": {
+    "pkg:checkout": {
+      "slice_id": "pkg:checkout",
+      "package_name": "checkout",
+      "rel_dir": "checkout",
+      "ast_hash": "d8a13e05db1c",
+      "answer": {
+        "slice_id": "pkg:checkout",
+        "ast_hash": "d8a13e05db1c",
+        "summary": "Checkout facade (`Service`, `NewService`) coordinating `PlaceOrder` across `domain`, `discount`, `inventory`, `payment`, and `notify`.",
+        "answers": {
+          "architecture": "Root orchestrator depending on all five lower layers via interfaces: reserves stock, calculates decorated price + shipping, charges payment (releasing stock on failure), and publishes order notifications."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 610,
+          "output_tokens": 145,
+          "duration_ms": 940
+        },
+        "updated_at": "2026-12-13T10:53:05.795849432Z"
+      }
+    },
+    "pkg:discount": {
+      "slice_id": "pkg:discount",
+      "package_name": "discount",
+      "rel_dir": "discount",
+      "ast_hash": "d2a184ba891a",
+      "answer": {
+        "slice_id": "pkg:discount",
+        "ast_hash": "d2a184ba891a",
+        "summary": "Composable pricing decorators (`BaseCart`, `CouponDiscount`, `GiftWrap`) implementing `PriceCalculator` plus `ShippingStrategy` (`StandardShipping`, `ExpressShipping`).",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 550,
+          "output_tokens": 110,
+          "duration_ms": 830
+        },
+        "updated_at": "2026-12-13T10:53:05.264001342Z"
+      }
+    },
+    "pkg:domain": {
+      "slice_id": "pkg:domain",
+      "package_name": "domain",
+      "rel_dir": "domain",
+      "ast_hash": "93a75b346d7a",
+      "answer": {
+        "slice_id": "pkg:domain",
+        "ast_hash": "93a75b346d7a",
+        "summary": "Pure domain entities (`Product`, `Order`) with validated factories (`NewProduct`, `NewOrder`) and sentinel errors (`ErrInvalidProduct`, `ErrInvalidOrder`, `ErrOutOfStock`, `ErrPaymentFailed`).",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 470,
+          "output_tokens": 105,
+          "duration_ms": 790
+        },
+        "updated_at": "2026-12-13T10:53:05.379991396Z"
+      }
+    },
+    "pkg:inventory": {
+      "slice_id": "pkg:inventory",
+      "package_name": "inventory",
+      "rel_dir": "inventory",
+      "ast_hash": "efc4c0713cf5",
+      "answer": {
+        "slice_id": "pkg:inventory",
+        "ast_hash": "efc4c0713cf5",
+        "summary": "Concurrency-safe stock reservation manager (`StockManager`, `NewStockManager`) exposing `Reserve`, `Release`, and `Available`.",
+        "answers": {
+          "architecture": "Depends on `domain` and returns `domain.ErrOutOfStock` when requested units exceed available inventory."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 440,
+          "output_tokens": 95,
+          "duration_ms": 760
+        },
+        "updated_at": "2026-12-13T10:53:05.482596668Z"
+      }
+    },
+    "pkg:notify": {
+      "slice_id": "pkg:notify",
+      "package_name": "notify",
+      "rel_dir": "notify",
+      "ast_hash": "4c77c34aa1db",
+      "answer": {
+        "slice_id": "pkg:notify",
+        "ast_hash": "4c77c34aa1db",
+        "summary": "Observer notification bus (`OrderObserver`, `Dispatcher`) with concrete subscribers `EmailNotifier` and `AuditLogNotifier`.",
+        "answers": {
+          "architecture": "Depends on `domain` to broadcast `domain.Order` events without hardcoding concrete subscribers."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 460,
+          "output_tokens": 100,
+          "duration_ms": 780
+        },
+        "updated_at": "2026-12-13T10:53:05.588096379Z"
+      }
+    },
+    "pkg:payment": {
+      "slice_id": "pkg:payment",
+      "package_name": "payment",
+      "rel_dir": "payment",
+      "ast_hash": "a83b6937070e",
+      "answer": {
+        "slice_id": "pkg:payment",
+        "ast_hash": "a83b6937070e",
+        "summary": "Payment abstraction (`PaymentGateway`) implemented by `StripeGateway` and `LegacyBankAdapter` wrapping `LegacyBankClient` (GoF Adapter).",
+        "answers": {
+          "architecture": "Depends on `domain` and adapts legacy bank transfer calls behind a unified `Charge` contract."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 490,
+          "output_tokens": 110,
+          "duration_ms": 810
+        },
+        "updated_at": "2026-12-13T10:53:05.693519291Z"
+      }
+    }
+  }
+}

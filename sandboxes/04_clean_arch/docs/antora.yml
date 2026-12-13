@@ -1,0 +1,6 @@
+name: 04-clean-arch
+title: 04_clean_arch
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

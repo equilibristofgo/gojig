@@ -1,0 +1,25 @@
+= 06_style_harness — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-erremptyrecipient]]
+ErrEmptyRecipient::
+_[var]_ in xref:styleharness.adoc[`styleharness`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L9[`notifier.go:9`,window=_blank]) — `var ErrEmptyRecipient = errors.New("recipient cannot be empty")`
+
+[[term-notification]]
+Notification::
+_[struct]_ in xref:styleharness.adoc[`styleharness`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L12[`notifier.go:12`,window=_blank]) — Notification representa un evento enviado por el servicio.
+
+[[term-sender]]
+Sender::
+_[interface]_ in xref:styleharness.adoc[`styleharness`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L19[`notifier.go:19`,window=_blank]) — Sender define el contrato de envío.
+
+[[term-service]]
+Service::
+_[struct]_ in xref:styleharness.adoc[`styleharness`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L24[`notifier.go:24`,window=_blank]) — Service gestiona el envío de notificaciones.
+

@@ -1,0 +1,41 @@
+= 04_clean_arch — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-errinsufficientstock]]
+ErrInsufficientStock::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L10[`product.go:10`,window=_blank]) — `var ErrInsufficientStock = errors.New("insufficient stock available")`
+
+[[term-errinvalidquantity]]
+ErrInvalidQuantity::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L9[`product.go:9`,window=_blank]) — `var ErrInvalidQuantity = errors.New("quantity must be greater than zero")`
+
+[[term-errproductnotfound]]
+ErrProductNotFound::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L8[`product.go:8`,window=_blank]) — `var ErrProductNotFound = errors.New("product not found")`
+
+[[term-memoryproductrepo]]
+MemoryProductRepo::
+_[struct]_ in xref:repo.adoc[`repo`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/repo/memory_repo.go#L14[`memory_repo.go:14`,window=_blank]) — `type MemoryProductRepo struct`
+
+[[term-order]]
+Order::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L20[`product.go:20`,window=_blank]) — `type Order struct`
+
+[[term-orderservice]]
+OrderService::
+_[struct]_ in xref:service.adoc[`service`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/service/order_service.go#L10[`order_service.go:10`,window=_blank]) — `type OrderService struct`
+
+[[term-product]]
+Product::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L13[`product.go:13`,window=_blank]) — `type Product struct`
+
+[[term-productrepository]]
+ProductRepository::
+_[interface]_ in xref:repo.adoc[`repo`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/repo/memory_repo.go#L9[`memory_repo.go:9`,window=_blank]) — `type ProductRepository interface { 2 methods }`
+

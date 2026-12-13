@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "workspace_name": "03_concurrency",
+  "slices": {
+    "pkg:concurrency": {
+      "slice_id": "pkg:concurrency",
+      "package_name": "concurrency",
+      "rel_dir": ".",
+      "ast_hash": "97192b0faad0",
+      "answer": {
+        "slice_id": "pkg:concurrency",
+        "ast_hash": "97192b0faad0",
+        "summary": "Demonstrates lock-free concurrent balance updates on `BankAccount` (`NewBankAccount`) using `sync/atomic` and batch worker execution via `BatchProcess`.",
+        "answers": {
+          "concurrency_caveats": "`BankAccount.Deposit` uses `atomic.AddInt32` and `BankAccount.Withdraw` uses a lock-free `atomic.CompareAndSwapInt32` loop to prevent negative balances under contention. `BatchProcess` spawns one goroutine per deposit and withdrawal coordinated with `sync.WaitGroup`. Caveat: `BankAccount.Balance` currently reads the `int32` field directly instead of via `atomic.LoadInt32`, so reading concurrently with writes would be a data race.",
+          "usage_and_gaps": "`TestBankAccountConcurrentOperations` exercises `NewBankAccount`, `BatchProcess`, and `Balance`, and `BenchmarkBankAccount` benchmarks `Deposit`/`Withdraw`. The insufficient-funds branch of `Withdraw` and an executable `Example*` test are not yet covered."
+        },
+        "usage_example": "acc := NewBankAccount(\"acc-1\", 100)\nBatchProcess(acc, []int{50, 25}, []int{30})\n_ = acc.Balance()",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 540,
+          "output_tokens": 185,
+          "duration_ms": 1120
+        },
+        "updated_at": "2026-12-13T10:19:58.166315553Z"
+      }
+    }
+  }
+}

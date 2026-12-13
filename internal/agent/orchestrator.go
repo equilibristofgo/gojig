@@ -59,6 +59,7 @@ type Orchestrator struct {
 	humanMode      bool
 	tracePath      string
 	ruleMode       RuleInjectionMode
+	lastReceipt    *VerificationReceipt
 }
 
 func NewOrchestrator(
@@ -723,8 +724,14 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 	var lastErrorReport string
 	testsGenerated := false
 	stagnation := newStagnationTracker(2)
+	receipt := &VerificationReceipt{
+		Goal:      plan.Goal,
+		Timestamp: time.Now(),
+	}
+	o.lastReceipt = receipt
 
 	for round := 1; round <= maxRounds; round++ {
+		receipt.Rounds = round
 		if tr := GetCurrentTrace(); tr != nil {
 			tr.VerificationRounds = round
 		}
@@ -755,15 +762,18 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		fmt.Printf("🎯 [CLEF] Compilation Status: '%s' (Probabilities: %+v)\n", diagStatus, probs)
 
 		if diagStatus == "has_errors" {
+			receipt.Record("gopls", "gopls", ReceiptHealed, "repaired compile errors")
 			fmt.Printf("🔧 [AUTOCORRECTION] Detected compilation errors:\n%s\n", strings.TrimSpace(filteredDiag))
 			lastErrorReport = fmt.Sprintf("Compilation errors in round %d:\n%s", round, filteredDiag)
 			if stagnation.Record("compile", filteredDiag) {
+				receipt.Record("gopls", "gopls", ReceiptFailed, "stagnation breaker")
 				fmt.Printf("🛑 [STAGNATION BREAKER] Identical compilation error repeated %d rounds in a row; aborting early to save tokens.\n", stagnation.repeats)
 				break
 			}
 			o.repairCompilationErrors(ctx, plan, filesToCheck, filteredDiag)
 			continue
 		}
+		receipt.Record("gopls", "gopls", ReceiptPassed, "")
 
 		// Determine root directory for vet and test execution (multi-package vs single-package)
 		checkRootDir := targetDir
@@ -774,43 +784,57 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		// Step 1.5: Static Semantic & Concurrency Analysis via 'go vet'
 		vetPassed, vetReport := RunGoVet(ctx, checkRootDir)
 		if !vetPassed {
+			receipt.Record("go_vet", "go vet", ReceiptHealed, "repaired vet defect")
 			fmt.Printf("🛡️ [GO VET] Detected static design/concurrency defect:\n%s\n", vetReport)
 			lastErrorReport = fmt.Sprintf("go vet defects in round %d:\n%s", round, vetReport)
 			if stagnation.Record("vet", vetReport) {
+				receipt.Record("go_vet", "go vet", ReceiptFailed, "stagnation breaker")
 				fmt.Printf("🛑 [STAGNATION BREAKER] Identical go vet error repeated %d rounds in a row; aborting early to save tokens.\n", stagnation.repeats)
 				break
 			}
 			o.repairCompilationErrors(ctx, plan, filesToCheck, vetReport)
 			continue
 		}
+		receipt.Record("go_vet", "go vet", ReceiptPassed, "")
 		fmt.Printf("🛡️ [GO VET] Static analysis clean (0 copylocks / printf / atomic defects).\n")
 
 		// Step 1.5b: Deterministic Style Harness via 'golangci-lint' (scoped to touched packages + shrinking baseline at workspace root)
 		lintPkgs := PackagePatternsForFiles(o.workspaceDir, filesToCheck)
 		lintPassed, lintReport := RunGolangciLintForPackages(ctx, o.workspaceDir, lintPkgs)
 		if !lintPassed {
+			receipt.Record("golangci_lint", "golangci-lint", ReceiptHealed, "repaired style/ruleguard")
 			fmt.Printf("🎨 [STYLE HARNESS] Detected style/ruleguard violation:\n%s\n", lintReport)
 			lastErrorReport = fmt.Sprintf("golangci-lint style violations in round %d:\n%s", round, lintReport)
 			if stagnation.Record("lint", lintReport) {
+				receipt.Record("golangci_lint", "golangci-lint", ReceiptFailed, "stagnation breaker")
 				fmt.Printf("🛑 [STAGNATION BREAKER] Identical style violation repeated %d rounds in a row; aborting early to save tokens.\n", stagnation.repeats)
 				break
 			}
 			o.repairCompilationErrors(ctx, plan, filesToCheck, lintReport)
 			continue
 		}
+		if _, lookErr := exec.LookPath("golangci-lint"); lookErr != nil {
+			receipt.Record("golangci_lint", "golangci-lint", ReceiptSkipped, "not in PATH")
+		} else {
+			receipt.Record("golangci_lint", "golangci-lint", ReceiptPassed, string(ResolveLintPreset(o.workspaceDir)))
+		}
 
 		// Step 1.6: Advanced SSA Nilness & Struct Memory Alignment Analyzers
 		if ssaRes, ssaErr := RunSSAAndAlignmentAnalyzers(ctx, checkRootDir); ssaErr == nil && ssaRes != nil {
 			if len(ssaRes.NilnessIssues) > 0 {
+				receipt.Record("ssa_nilness", "ssa/nilness", ReceiptHealed, "repaired nil dereference")
 				nilnessPrompt := ssaRes.FormatNilnessPrompt()
 				fmt.Printf("🚨 [SSA NILNESS] Detected nil dereference hazard:\n%s\n", nilnessPrompt)
 				o.repairCompilationErrors(ctx, plan, filesToCheck, nilnessPrompt)
 				lastErrorReport = fmt.Sprintf("SSA nilness defects in round %d:\n%s", round, nilnessPrompt)
 				continue
 			}
+			alignDetail := ""
 			if len(ssaRes.FieldAligns) > 0 {
 				fmt.Print(ssaRes.FormatFieldAlignReport())
+				alignDetail = fmt.Sprintf("%d align hint(s)", len(ssaRes.FieldAligns))
 			}
+			receipt.Record("ssa_nilness", "ssa/nilness", ReceiptPassed, alignDetail)
 		}
 
 		// Keep module tidy
@@ -842,6 +866,8 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		// Step 3: Semantic Test Execution (TDD Verification + Race Detector)
 		testPassed, testReport := o.runPackageTests(ctx, checkRootDir)
 		if testPassed {
+			receipt.Record("go_test", "go test", ReceiptPassed, "")
+
 			// Check for data races with -race
 			cmdCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			raceCmd := exec.CommandContext(cmdCtx, "go", "test", "-race", "./...")
@@ -850,6 +876,7 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 			cancel()
 
 			if raceErr != nil && strings.Contains(string(raceOut), "WARNING: DATA RACE") {
+				receipt.Record("go_race", "go test -race", ReceiptHealed, "repaired data race")
 				fmt.Printf("⚠️ [DATA RACE DETECTED] Concurrency hazard found during 'go test -race'!\n")
 				raceDetail := ParseRaceReport(string(raceOut))
 				if raceDetail != nil && raceDetail.WriteFile != "" {
@@ -873,25 +900,32 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 					}
 				}
 			}
+			receipt.Record("go_race", "go test -race", ReceiptPassed, "")
 
 			// Check for Goroutine Leaks if package uses concurrency constructs
 			if HasConcurrentConstructs(checkRootDir) {
 				if leakRes, _ := CheckGoroutineLeaks(ctx, checkRootDir); leakRes != nil && leakRes.LeakedCount > 0 {
+					receipt.Record("goroutine_leaks", "leaks", ReceiptHealed, fmt.Sprintf("%d leak(s)", leakRes.LeakedCount))
 					leakPrompt := leakRes.FormatLeakPrompt()
 					fmt.Printf("🚰 [GOROUTINE LEAK] Lingering goroutines detected in %s:\n%s\n", filepath.Base(checkRootDir), leakPrompt)
 					o.repairCompilationErrors(ctx, plan, filesToCheck, leakPrompt)
 					lastErrorReport = fmt.Sprintf("Goroutine leaks in round %d:\n%s", round, leakPrompt)
 					continue
 				}
+				receipt.Record("goroutine_leaks", "leaks", ReceiptPassed, "0 leaks")
 				fmt.Printf("🚰 [GOROUTINE LEAK] Goroutine termination clean (0 leaks detected).\n")
+			} else {
+				receipt.Record("goroutine_leaks", "leaks", ReceiptSkipped, "no concurrency")
 			}
 
 			// Step 3.5: Mutation Testing via 'gremlins' (validates test assertion strength)
 			mutPassed, mutReport := RunMutationTesting(ctx, checkRootDir)
 			if !mutPassed {
+				receipt.Record("gremlins", "gremlins", ReceiptHealed, "strengthened assertions")
 				fmt.Printf("🧬 [MUTATION TESTING] Surviving mutant(s) detected by gremlins:\n%s\n", mutReport)
 				lastErrorReport = fmt.Sprintf("Surviving mutants in round %d:\n%s", round, mutReport)
 				if stagnation.Record("mutant", mutReport) {
+					receipt.Record("gremlins", "gremlins", ReceiptFailed, "stagnation breaker")
 					fmt.Printf("🛑 [STAGNATION BREAKER] Identical surviving mutants repeated %d rounds in a row; aborting early to save tokens.\n", stagnation.repeats)
 					break
 				}
@@ -904,15 +938,55 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 				continue
 			}
 			if mutReport != "" {
+				receipt.Record("gremlins", "gremlins", ReceiptPassed, mutReport)
 				fmt.Printf("🧬 [MUTATION TESTING] Clean (%s).\n", mutReport)
+			} else {
+				receipt.Record("gremlins", "gremlins", ReceiptSkipped, "not in PATH")
 			}
 
+			// Step 3.6: Short Fuzz Testing via 'go test -fuzz' (auto-runs when Fuzz* targets exist)
+			if fuzzRan, fuzzFailed, fuzzSummary := RunPackageShortFuzz(ctx, targetDir, 2*time.Second); fuzzRan > 0 {
+				if len(fuzzFailed) > 0 {
+					receipt.Record("fuzz", "go test -fuzz", ReceiptHealed, fmt.Sprintf("%d crash(es)", len(fuzzFailed)))
+					fmt.Printf("🧪 [FUZZ TESTING] Crash/panic detected:\n%s\n", fuzzSummary)
+					lastErrorReport = fmt.Sprintf("Fuzz crash in round %d:\n%s", round, fuzzSummary)
+					if stagnation.Record("fuzz", fuzzSummary) {
+						receipt.Record("fuzz", "go test -fuzz", ReceiptFailed, "stagnation breaker")
+						fmt.Printf("🛑 [STAGNATION BREAKER] Identical fuzz crash repeated %d rounds in a row; aborting early.\n", stagnation.repeats)
+						break
+					}
+					o.repairCompilationErrors(ctx, plan, filesToCheck, fuzzSummary)
+					continue
+				}
+				receipt.Record("fuzz", "go test -fuzz", ReceiptPassed, fuzzSummary)
+				fmt.Printf("🧪 [FUZZ TESTING] Clean (%s).\n", fuzzSummary)
+			} else {
+				receipt.Record("fuzz", "go test -fuzz", ReceiptSkipped, "no Fuzz* targets")
+			}
+
+			// Step 3.7: Escape Analysis (-gcflags=-m) & Quick Benchmarks (-benchmem)
+			if escapes, escErr := RunEscapeAnalysis(ctx, targetDir); escErr == nil {
+				escSummary := FormatEscapeSummary(escapes, filesToCheck)
+				receipt.Record("escape", "escape", ReceiptInfo, escSummary)
+				fmt.Printf("📦 [ESCAPE ANALYSIS] %s\n", escSummary)
+			}
+			if benches, benchErr := RunQuickBenchmarks(ctx, targetDir); benchErr == nil && len(benches) > 0 {
+				benchSummary := FormatBenchmarkSummary(benches)
+				receipt.Record("bench", "benchmem", ReceiptInfo, benchSummary)
+				fmt.Printf("⚡ [BENCHMARKS] %s\n", benchSummary)
+			}
+
+			receipt.Succeeded = true
+			receiptStr := receipt.FormatCompact()
 			fmt.Println("🎉 [TDD SUCCESS] All compiler diagnostics clean, go vet clean, tests passed 100%, and race detector clean!")
+			fmt.Println(receiptStr)
 			if o.currentTx != nil {
 				_ = o.currentTx.CommitWithGoal(plan.Goal)
 			}
-			return true, "All compiler diagnostics clean, go vet clean, and all unit tests passed successfully.", nil
+			return true, fmt.Sprintf("All compiler diagnostics clean, go vet clean, and all unit tests passed successfully.\n%s", receiptStr), nil
 		}
+
+		receipt.Record("go_test", "go test", ReceiptHealed, "repaired test failure")
 
 		fmt.Printf("⚠️ [SEMANTIC TEST FAILURE] Unit tests failed after clean compilation:\n%s\n", testReport)
 		lastErrorReport = fmt.Sprintf("Test assertion failure in round %d:\n%s", round, testReport)
@@ -968,6 +1042,11 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		// Ask Qwen-Coder to repair the test failure
 		fmt.Printf("🤖 [SLM QWEN-CODER] Repairing semantic logic based on test failure trace...\n")
 		o.repairTestFailures(ctx, plan, filesToCheck, testReport)
+	}
+
+	receipt.Succeeded = false
+	if receiptStr := receipt.FormatCompact(); receiptStr != "" {
+		lastErrorReport = lastErrorReport + "\n" + receiptStr
 	}
 
 	// SOTA: If max rounds exceeded, trigger Rollback
@@ -1430,7 +1509,30 @@ func (o *Orchestrator) RunGoalWithSummary(ctx context.Context, goal string) (str
 	if err := o.RunGoal(ctx, goal); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("✅ Goal successfully executed: '%s'. Code changes applied and verified with gopls and unit tests.", goal), nil
+	summary := fmt.Sprintf("✅ Goal successfully executed: '%s'. Code changes applied and verified with gopls and unit tests.", goal)
+	if o.lastReceipt != nil {
+		if rc := o.lastReceipt.FormatCompact(); rc != "" {
+			summary += "\n" + rc
+		}
+	}
+	return summary, nil
+}
+
+// ExplainHarness returns a live introspection report of active guardrails, rules, tool workflows, and last receipt.
+func (o *Orchestrator) ExplainHarness(ctx context.Context, scope, format string) (string, error) {
+	return ExplainHarness(ctx, o.workspaceDir, ExplainOptions{
+		Scope:       scope,
+		Format:      format,
+		HumanMode:   o.humanMode,
+		RuleMode:    o.ruleMode,
+		TracePath:   o.tracePath,
+		LastReceipt: o.lastReceipt,
+	})
+}
+
+// LastReceipt returns the most recent Phase 3 VerificationReceipt, if any.
+func (o *Orchestrator) LastReceipt() *VerificationReceipt {
+	return o.lastReceipt
 }
 
 func (o *Orchestrator) PlanImpactJSON(ctx context.Context, goal string) (string, error) {
@@ -1497,7 +1599,8 @@ func (o *Orchestrator) ApplyFeatureFromPlan(ctx context.Context, planJSON string
 func (o *Orchestrator) VerifyAndAutofixSummary(ctx context.Context) (string, error) {
 	plan := o.lastPlan
 	if plan == nil {
-		return "", fmt.Errorf("no active plan found; please run go_plan_impact first")
+		clean, report := o.verifyWorkspaceDeterministic(ctx)
+		return fmt.Sprintf("Clean: %v. Report:\n%s", clean, report), nil
 	}
 
 	clean, report, err := o.VerifyAndAutofix(ctx, plan)
@@ -1505,6 +1608,79 @@ func (o *Orchestrator) VerifyAndAutofixSummary(ctx context.Context) (string, err
 		return "", err
 	}
 	return fmt.Sprintf("Clean: %v. Report: %s", clean, report), nil
+}
+
+// verifyWorkspaceDeterministic runs 0-token workspace verification (go build, go vet, ruleguard, go test -race -timeout 20s)
+// with HATEOAS compact output (STATUS + surgical ±5-line SNIPPETs + NEXT_STEP) so small local SLMs chain autofix loops cleanly.
+func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, string) {
+	var sections []string
+	var failDiag strings.Builder
+	allClean := true
+	firstFailedStep := ""
+
+	runStep := func(name string, bin string, args ...string) bool {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = o.workspaceDir
+		out, err := cmd.CombinedOutput()
+		trimmed := strings.TrimSpace(string(out))
+		if err != nil {
+			allClean = false
+			if firstFailedStep == "" {
+				firstFailedStep = name
+			}
+			if trimmed == "" {
+				trimmed = err.Error()
+			}
+			// Keep deadlock/stack traces compact for small context windows
+			if len(trimmed) > 2200 {
+				trimmed = trimmed[:2200] + "\n... [truncated for compact context]"
+			}
+			sections = append(sections, fmt.Sprintf("❌ [%s] FAILED:\n%s", name, trimmed))
+			failDiag.WriteString(trimmed)
+			failDiag.WriteString("\n")
+			return false
+		}
+		if trimmed == "" {
+			sections = append(sections, fmt.Sprintf("✅ [%s] PASS", name))
+		} else {
+			sections = append(sections, fmt.Sprintf("✅ [%s] PASS:\n%s", name, trimmed))
+		}
+		return true
+	}
+
+	if !runStep("go build", "go", "build", "./...") {
+		snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3)
+		if snippets != "" {
+			sections = append(sections, snippets)
+		}
+		sections = append(sections, buildVerifyNextStep(false, firstFailedStep, failDiag.String()))
+		return false, strings.Join(sections, "\n\n")
+	}
+	runStep("go vet", "go", "vet", "./...")
+
+	if ruleFiles, err := filepath.Glob(filepath.Join(o.workspaceDir, ".clef", "*.go")); err == nil && len(ruleFiles) > 0 {
+		if _, err := exec.LookPath("ruleguard"); err == nil {
+			var relRules []string
+			for _, rf := range ruleFiles {
+				if rel, rerr := filepath.Rel(o.workspaceDir, rf); rerr == nil {
+					relRules = append(relRules, rel)
+				}
+			}
+			runStep("ruleguard", "ruleguard", "-rules", strings.Join(relRules, ","), "./...")
+		}
+	}
+
+	// -timeout 20s fails fast on sync.Mutex / channel deadlocks instead of hanging IDE MCP clients (60s timeout)
+	runStep("go test -race", "go", "test", "-race", "-count=1", "-timeout", "20s", "./...")
+
+	if !allClean {
+		if snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3); snippets != "" {
+			sections = append(sections, snippets)
+		}
+	}
+	fullReport := strings.Join(sections, "\n\n")
+	sections = append(sections, buildVerifyNextStep(allClean, firstFailedStep, fullReport))
+	return allClean, strings.Join(sections, "\n\n")
 }
 
 func (o *Orchestrator) discoverSymbols() ([]string, map[string]string, error) {

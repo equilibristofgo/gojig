@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "workspace_name": "01_task_service",
+  "slices": {
+    "pkg:baseproject": {
+      "slice_id": "pkg:baseproject",
+      "package_name": "baseproject",
+      "rel_dir": ".",
+      "ast_hash": "ec044e1af09e",
+      "answer": {
+        "slice_id": "pkg:baseproject",
+        "ast_hash": "ec044e1af09e",
+        "summary": "Provides an in-memory task management service (`TaskService`) backed by `MemoryTaskService`, initialized via `NewMemoryTaskService()`.",
+        "answers": {
+          "concurrency_caveats": "`MemoryTaskService` protects internal map reads and writes with `sync.RWMutex`. However, `CreateTask`, `GetTask`, and `ListTasks` return live `*Task` pointers stored in the internal map, so mutating a returned `Task` outside the service is not concurrency-safe. Additionally, `ListTasks` iterates over a Go `map`, so result ordering is non-deterministic.",
+          "contract": "`TaskService` defines four operations (`CreateTask`, `GetTask`, `ListTasks`, `CompleteTask`) over `Task` items. `MemoryTaskService` stores tasks in an in-memory map with sequential IDs (`task-1`, `task-2`, ...) and no persistence across restarts.",
+          "errors": "`CreateTask` returns `ErrEmptyTitle` when the title is empty. `GetTask` and `CompleteTask` return `ErrTaskNotFound` when no task matches the given ID; callers should check them with `errors.Is`."
+        },
+        "usage_example": "svc := NewMemoryTaskService()\ntask, err := svc.CreateTask(\"Ship living docs\")\nif err != nil {\n\tpanic(err)\n}\n_ = svc.CompleteTask(task.ID)",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 680,
+          "output_tokens": 210,
+          "duration_ms": 1450
+        },
+        "updated_at": "2026-12-13T10:15:08.420906238Z"
+      }
+    }
+  }
+}

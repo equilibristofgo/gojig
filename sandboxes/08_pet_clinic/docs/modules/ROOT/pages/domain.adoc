@@ -1,0 +1,15 @@
+= Package `domain`
+:gojig-slice: pkg:domain
+:gojig-ast-hash: dc0d27d402a9
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Pure domain layer defining `Owner`, `Pet`, and `Visit` entities with validated constructors (`NewOwner`, `NewPet`, `NewVisit`) and sentinel errors.
+
+== Error Semantics
+
+`ErrInvalidOwner`, `ErrInvalidPet`, and `ErrInvalidVisit` guard entity invariants at construction time; `ErrNotFound` signals missing lookups in repositories.
+
+include::partial$domain-facts.adoc[]

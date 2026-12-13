@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -34,6 +35,7 @@ func main() {
 	var relativeFlag string
 	var targetTypeFlag string
 	var serveMCPFlag bool
+	var mcpPhaseFlag string
 	var vanillaFlag bool
 	var humanFlag bool
 	var traceFileFlag string
@@ -42,24 +44,60 @@ func main() {
 	var baselineSnapshotFlag bool
 	var mineConventionsFlag bool
 	var abSummaryFlag string
-	flag.StringVar(&goalFlag, "goal", "", "Goal / instruction for the agent")
-	flag.StringVar(&workspaceFlag, "workspace", "", "Path to the target Go workspace (defaults to current directory)")
-	flag.StringVar(&discoverFlag, "discover", "", "Search vetted Go libraries for a capability (e.g. -discover 'rate limiter')")
-	flag.StringVar(&inspectFlag, "inspect-pkg", "", "Inspect external package AST and extract stubs (e.g. -inspect-pkg 'go.uber.org/ratelimit')")
-	flag.StringVar(&relativeFlag, "relative", "", "Search relative code in workspace (e.g. -relative 'create task')")
-	flag.StringVar(&targetTypeFlag, "target-type", "", "Type to scope relative search (e.g. -target-type 'Task')")
-	flag.BoolVar(&serveMCPFlag, "serve-mcp", false, "Run as an MCP stdio server for Continue / AI agents")
-	flag.BoolVar(&vanillaFlag, "vanilla", false, "Run in vanilla mode (direct whole-file LLM prompt without LSP/Delve surgical context)")
-	flag.BoolVar(&humanFlag, "human", false, "Run in Human LLM mode (developer manually applies changes using surgical prompt, 0 Qwen tokens)")
-	flag.StringVar(&traceFileFlag, "trace-file", "", "Path to output JSONL execution trace for auditing human vs Qwen diffs")
-	flag.StringVar(&ruleModeFlag, "rule-mode", "zero-token", "Rule injection mode for A/B benchmarking: zero-token, full-dsl, or one-liner")
-	flag.StringVar(&lintPresetFlag, "lint-preset", "", "Set workspace community golangci-lint preset (minimal, standard, strict, off)")
-	flag.BoolVar(&baselineSnapshotFlag, "baseline-snapshot", false, "Snapshot current lint/ruleguard violations into .clef/baseline.json (shrinking baseline)")
-	flag.BoolVar(&mineConventionsFlag, "mine-conventions", false, "Mine competing Go conventions from AST + Git history and print JSON proposals")
-	flag.StringVar(&abSummaryFlag, "ab-summary", "", "Summarize an A/B benchmark JSONL trace file as a Markdown comparison table")
+	var explainFlag bool
+	var explainScopeFlag string
+	var explainFormatFlag string
+	var explainOutFlag string
+	var docNextFlag bool
+	var docCommitFlag string
+	var docRenderFlag bool
+	var docOutFlag string
+	var docModuleFlag string
+	var initFlag bool
+	var auditFlag bool
+	var generateContractsFlag bool
+	var enforceContractRulesFlag bool
+	var preparePRFlag bool
+	var prTitleFlag string
+	flag.StringVar(&goalFlag, "goal", "", "Goal or feature instruction for the agent (also used as symbol query with -inspect-pkg)")
+	flag.StringVar(&workspaceFlag, "workspace", "", "Path to the target Go workspace (default: current working directory)")
+	flag.StringVar(&discoverFlag, "discover", "", "Level 1 discovery: search vetted Go libraries (Stdlib, Awesome-Go, GitHub, GitLab) with license checks")
+	flag.StringVar(&inspectFlag, "inspect-pkg", "", "Level 2 AST inspection: ephemerally download a Go module and extract real exported signatures (pair with -goal)")
+	flag.StringVar(&relativeFlag, "relative", "", "Level 0 workspace search: find domain-proximate functions/types in your repo (embeddings or BM25/trigram)")
+	flag.StringVar(&targetTypeFlag, "target-type", "", "Optional Go struct/interface name to scope -relative proximity search (e.g. 'Task', 'AlertProvider')")
+	flag.BoolVar(&serveMCPFlag, "serve-mcp", false, "Run gojig as a JSON-RPC MCP stdio server for Continue.dev, Cursor, Roo Code, or other AI agents")
+	flag.StringVar(&mcpPhaseFlag, "mcp-phase", "", "Optional initial MCP tool phase to save context tokens: 'design', 'build', 'delivery', or 'all' (overrides GOJIG_MCP_PHASE)")
+	flag.BoolVar(&vanillaFlag, "vanilla", false, "Benchmark baseline: direct whole-file LLM prompt without gopls, Delve, or deterministic guardrails")
+	flag.BoolVar(&humanFlag, "human", false, "Human-in-the-loop mode: generates surgical prompt file so the developer edits manually at 0 LLM tokens")
+	flag.StringVar(&traceFileFlag, "trace-file", "", "Path to append JSONL execution traces (tokens, latency, rounds, diffs) for auditing and A/B benchmarks")
+	flag.StringVar(&ruleModeFlag, "rule-mode", "zero-token", "Rule injection strategy for A/B testing: 'zero-token' (default), 'one-liner', or 'full-dsl'")
+	flag.StringVar(&lintPresetFlag, "lint-preset", "", "Set embedded golangci-lint v2 community preset when .golangci.yml is absent: 'minimal', 'standard', 'strict', or 'off'")
+	flag.BoolVar(&baselineSnapshotFlag, "baseline-snapshot", false, "Snapshot current lint/ruleguard violations into .clef/baseline.json (Shrinking Baseline for legacy repos)")
+	flag.BoolVar(&mineConventionsFlag, "mine-conventions", false, "Mine competing Go patterns from AST + Git history ('Git proposes, the human decides') and output JSON proposals")
+	flag.StringVar(&abSummaryFlag, "ab-summary", "", "Summarize a JSONL trace file generated by -trace-file into a Markdown A/B comparison table")
+	flag.BoolVar(&explainFlag, "explain", false, "Inspect workspace live (0 LLM tokens) and explain active guardrails, .clef rules, baseline, DAG, and tool playbooks")
+	flag.StringVar(&explainScopeFlag, "explain-scope", "all", "Section for -explain: 'all' (default), 'pipeline', 'workspace', 'rules', 'workflows', or 'last_run'")
+	flag.StringVar(&explainFormatFlag, "explain-format", "markdown", "Output format for -explain: 'markdown' (includes Mermaid), 'compact' (LLM-friendly), 'json', 'mermaid', or 'html'")
+	flag.StringVar(&explainOutFlag, "explain-out", "", "Write -explain output directly to a file path (e.g. docs/harness.html or docs/harness.md)")
+	flag.BoolVar(&docNextFlag, "doc-next", false, "Living docs interview (0 LLM tokens): output the next missing/stale package slice and AST-driven questions as JSON")
+	flag.StringVar(&docCommitFlag, "doc-commit", "", "Living docs interview: validate and commit a DocAnswer JSON string (or @path/to/answer.json) and render Antora .adoc docs")
+	flag.BoolVar(&docRenderFlag, "doc-render", false, "Living docs (0 LLM tokens): regenerate Antora AsciiDoc partials, glossary, nav, and index from live AST + .clef/doc_state.json")
+	flag.StringVar(&docOutFlag, "doc-out", "docs", "Output directory for Antora docs relative to workspace (default: 'docs'; preserves existing antora.yml)")
+	flag.StringVar(&docModuleFlag, "doc-module", "ROOT", "Antora module name for generated docs (default: 'ROOT'; use e.g. 'tech' to avoid touching existing ROOT docs)")
+	flag.BoolVar(&initFlag, "init", false, "Bootstrap gojig non-destructively in a new/legacy Go repo (0 LLM tokens): probe binaries, create .roo/mcp.json, set lint preset, generate .clef/repo-map.md")
+	flag.BoolVar(&auditFlag, "audit", false, "Contracts, security & perf audit (0 LLM tokens): check OpenAPI route drift, SQL safety, hardcoded secrets, and benchmark regressions")
+	flag.BoolVar(&generateContractsFlag, "generate-contracts", false, "Contract-First codegen (0 LLM tokens): run oapi-codegen/go generate (OpenAPI) and sqlc generate (SQL)")
+	flag.BoolVar(&enforceContractRulesFlag, "enforce-contract-rules", false, "Used with -generate-contracts: write .clef/contract_first.go ruleguard rules forcing API/SQL edits through openapi.yaml and queries.sql")
+	flag.BoolVar(&preparePRFlag, "prepare-pr", false, "Verified PR draft (0 LLM tokens): run go vet, go test -race, secret scan, and living-docs freshness gate (never auto-pushes)")
+	flag.StringVar(&prTitleFlag, "pr-title", "", "Optional conventional PR title used with -prepare-pr")
+
+	flag.Usage = printCLIUsage
 	flag.Parse()
 
 	var realStdout *os.File
+	if mcpPhaseFlag != "" {
+		_ = os.Setenv("GOJIG_MCP_PHASE", mcpPhaseFlag)
+	}
 	if serveMCPFlag {
 		realStdout = os.Stdout
 		os.Stdout = os.Stderr
@@ -71,6 +109,139 @@ func main() {
 	}
 
 	// Fast zero-LLM CLI subcommands (do not require gopls or LLM server)
+	if docNextFlag {
+		report, err := agent.NextDocSlice(targetWorkspace)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Doc next slice error: %v\n", err)
+			os.Exit(1)
+		}
+		out, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ JSON marshal error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(string(out))
+		return
+	}
+	if docCommitFlag != "" {
+		raw := docCommitFlag
+		if strings.HasPrefix(raw, "@") {
+			b, err := os.ReadFile(strings.TrimPrefix(raw, "@"))
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "❌ Failed reading answer file: %v\n", err)
+				os.Exit(1)
+			}
+			raw = string(b)
+		}
+		var ans agent.DocAnswer
+		if err := json.Unmarshal([]byte(raw), &ans); err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Invalid DocAnswer JSON: %v\n", err)
+			os.Exit(1)
+		}
+		msg, err := agent.CommitDocSlice(targetWorkspace, ans, true)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Doc commit error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Print(msg)
+		return
+	}
+	if docRenderFlag {
+		written, err := agent.RenderAntoraDocsWithOptions(targetWorkspace, agent.AntoraRenderOptions{
+			OutDir:     docOutFlag,
+			ModuleName: docModuleFlag,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Doc render error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("✅ Rendered %d Antora file(s) in %s/modules/%s: %s\n", len(written), docOutFlag, docModuleFlag, strings.Join(written, ", "))
+		return
+	}
+	if initFlag {
+		report, err := agent.InitWorkspace(ctx, targetWorkspace)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Init workspace error: %v\n", err)
+			os.Exit(1)
+		}
+		out, _ := json.MarshalIndent(report, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if generateContractsFlag {
+		report, err := agent.GenerateContracts(ctx, targetWorkspace, enforceContractRulesFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Contract generation error: %v\n", err)
+			os.Exit(1)
+		}
+		out, _ := json.MarshalIndent(report, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if auditFlag {
+		report, err := agent.RunPart3Audit(ctx, targetWorkspace)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Contracts/security audit error: %v\n", err)
+			os.Exit(1)
+		}
+		out, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ JSON marshal error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(string(out))
+		if !report.Passed {
+			os.Exit(1)
+		}
+		return
+	}
+	if preparePRFlag {
+		report, err := agent.PrepareVerifiedPR(ctx, targetWorkspace, prTitleFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Prepare PR error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(report.MarkdownBody)
+		if !report.ReadyForSignOff {
+			os.Exit(1)
+		}
+		return
+	}
+	if explainFlag {
+		parsedMode, parseErr := agent.ParseRuleInjectionMode(ruleModeFlag)
+		if parseErr != nil {
+			parsedMode = agent.RuleModeZeroToken
+		}
+		tracePath := traceFileFlag
+		if tracePath == "" {
+			tracePath = os.Getenv("CLEF_TRACE_FILE")
+		}
+		report, err := agent.ExplainHarness(ctx, targetWorkspace, agent.ExplainOptions{
+			Scope:     explainScopeFlag,
+			Format:    explainFormatFlag,
+			HumanMode: humanFlag,
+			RuleMode:  parsedMode,
+			TracePath: tracePath,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Explain harness error: %v\n", err)
+			os.Exit(1)
+		}
+		if explainOutFlag != "" {
+			if err := os.MkdirAll(filepath.Dir(explainOutFlag), 0o755); err != nil {
+				fmt.Fprintf(os.Stderr, "❌ Failed to create output directory: %v\n", err)
+				os.Exit(1)
+			}
+			if err := os.WriteFile(explainOutFlag, []byte(report), 0o644); err != nil {
+				fmt.Fprintf(os.Stderr, "❌ Failed to write %s: %v\n", explainOutFlag, err)
+				os.Exit(1)
+			}
+			fmt.Printf("✅ Wrote %s (%s format, %d bytes)\n", explainOutFlag, explainFormatFlag, len(report))
+			return
+		}
+		fmt.Println(report)
+		return
+	}
 	if abSummaryFlag != "" {
 		summaries, err := agent.SummarizeTracesJSONL(abSummaryFlag)
 		if err != nil {
@@ -124,11 +295,11 @@ func main() {
 	// 1. Initialize Clients
 	slmEndpoint := os.Getenv("SLM_ENDPOINT")
 	if slmEndpoint == "" {
-		slmEndpoint = "http://localhost:8000/v3/chat/completions"
+		slmEndpoint = "http://localhost:8081/v1/chat/completions"
 	}
 	slmModel := os.Getenv("SLM_MODEL")
 	if slmModel == "" {
-		slmModel = "qwen2.5-coder:7b"
+		slmModel = "qwen3.5:9b"
 	}
 	slmClient := slm.NewQwenCoderClient(slmEndpoint, slmModel)
 
@@ -173,6 +344,9 @@ func main() {
 	}
 	orchestrator.SetRuleMode(parsedRuleMode)
 
+	if mcpPhaseFlag != "" {
+		_ = os.Setenv("GOJIG_MCP_PHASE", mcpPhaseFlag)
+	}
 	if serveMCPFlag {
 		fmt.Fprintf(os.Stderr, "🚀 [MCP SERVER] gojig listening on stdio (workspace: %s)...\n", targetWorkspace)
 		handlers := mcp.WorkflowHandlers{
@@ -211,6 +385,54 @@ func main() {
 					return agent.ApplyConventionProposals(ctx, targetWorkspace, report, applyApproved, createBaseline)
 				}
 				return agent.FormatConventionReportJSON(report)
+			},
+			ExplainHarnessFn: orchestrator.ExplainHarness,
+			DocNextSliceFn: func(ctx context.Context) (string, error) {
+				report, err := agent.NextDocSlice(targetWorkspace)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
+			},
+			DocCommitSliceFn: func(ctx context.Context, answerJSON string, renderAntora bool) (string, error) {
+				var ans agent.DocAnswer
+				if err := json.Unmarshal([]byte(answerJSON), &ans); err != nil {
+					return "", fmt.Errorf("invalid answer_json: %w", err)
+				}
+				return agent.CommitDocSlice(targetWorkspace, ans, renderAntora)
+			},
+			AuditContractsFn: func(ctx context.Context) (string, error) {
+				report, err := agent.RunPart3Audit(ctx, targetWorkspace)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
+			},
+			GenerateContractsFn: func(ctx context.Context, enforceRules bool) (string, error) {
+				report, err := agent.GenerateContracts(ctx, targetWorkspace, enforceRules)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
+			},
+			InitWorkspaceFn: func(ctx context.Context) (string, error) {
+				report, err := agent.InitWorkspace(ctx, targetWorkspace)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
+			},
+			PreparePRFn: func(ctx context.Context, title string) (string, error) {
+				report, err := agent.PrepareVerifiedPR(ctx, targetWorkspace, title)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
 			},
 		}
 		server := mcp.NewServerWithHandlers(targetWorkspace, handlers)
@@ -280,5 +502,119 @@ func main() {
 
 	fmt.Println("\n🎉 [SUCCESS] Pipeline completed successfully!")
 	fmt.Println("=============================================================")
+}
+
+func printCLIUsage() {
+	out := flag.CommandLine.Output()
+	fmt.Fprintln(out, "gojig — Deterministic Agent Harness & MCP Server for Go")
+	fmt.Fprintln(out, "Usage: gojig [flags]")
+	fmt.Fprintln(out, "")
+
+	groups := []struct {
+		title string
+		names []string
+	}{
+		{
+			title: "Core & MCP Server",
+			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "human", "vanilla"},
+		},
+		{
+			title: "Live Introspection & Visual Docs (0 LLM tokens)",
+			names: []string{"explain", "explain-scope", "explain-format", "explain-out", "doc-next", "doc-commit", "doc-render", "doc-out", "doc-module"},
+		},
+		{
+			title: "Contracts, Security & PR Delivery (0 LLM tokens)",
+			names: []string{"audit", "generate-contracts", "enforce-contract-rules", "prepare-pr", "pr-title"},
+		},
+		{
+			title: "Style Harness & Legacy Repositories (0 LLM tokens)",
+			names: []string{"lint-preset", "baseline-snapshot", "mine-conventions"},
+		},
+		{
+			title: "3-Level Code & Package Discovery (0 LLM tokens)",
+			names: []string{"relative", "target-type", "discover", "inspect-pkg"},
+		},
+		{
+			title: "Telemetry & A/B Benchmarking",
+			names: []string{"rule-mode", "trace-file", "ab-summary"},
+		},
+	}
+
+	seen := make(map[string]bool)
+	printFlag := func(f *flag.Flag) {
+		typeHint, usage := flag.UnquoteUsage(f)
+		spec := "-" + f.Name
+		if typeHint != "" {
+			spec += " " + typeHint
+		}
+		def := ""
+		if f.DefValue != "" && f.DefValue != "false" {
+			def = fmt.Sprintf(" (default %q)", f.DefValue)
+		}
+		fmt.Fprintf(out, "  %-28s %s%s\n", spec, usage, def)
+	}
+
+	for _, g := range groups {
+		fmt.Fprintf(out, "%s:\n", g.title)
+		for _, name := range g.names {
+			f := flag.Lookup(name)
+			if f == nil {
+				continue
+			}
+			seen[name] = true
+			printFlag(f)
+		}
+		fmt.Fprintln(out, "")
+	}
+
+	// Auto-fallback: never let a newly added flag disappear silently from --help.
+	var ungrouped []*flag.Flag
+	flag.VisitAll(func(f *flag.Flag) {
+		if !seen[f.Name] {
+			ungrouped = append(ungrouped, f)
+		}
+	})
+	if len(ungrouped) > 0 {
+		fmt.Fprintln(out, "Other:")
+		for _, f := range ungrouped {
+			printFlag(f)
+		}
+		fmt.Fprintln(out, "")
+	}
+
+	fmt.Fprintln(out, "Environment Variables:")
+	fmt.Fprintln(out, "  SLM_ENDPOINT                 OpenAI-compatible local LLM endpoint (default: http://localhost:8081/v1/chat/completions)")
+	fmt.Fprintln(out, "  SLM_MODEL                    Model identifier sent to SLM_ENDPOINT (default: qwen3.5:9b)")
+	fmt.Fprintln(out, "  CLEF_ENDPOINT                Optional dedicated decision router endpoint ('slm' or empty uses primary SLM)")
+	fmt.Fprintln(out, "  CLEF_TRACE_FILE              Default path for JSONL flight recorder traces (overridden by -trace-file)")
+	fmt.Fprintln(out, "  MCP_WIRE_LOG                 Optional file path to log raw MCP JSON-RPC stdio traffic")
+	fmt.Fprintln(out, "  GOJIG_MCP_PHASE              Initial dynamic MCP tool phase: design | build | delivery | all (saves ~70% schema tokens)")
+	fmt.Fprintln(out, "")
+
+	fmt.Fprintln(out, "Examples:")
+	fmt.Fprintln(out, "  # 1. Start as an MCP stdio server for Continue.dev / Cursor / Roo Code")
+	fmt.Fprintln(out, "  gojig -serve-mcp -workspace /path/to/go/repo")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "  # 2. Generate a self-contained visual HTML guide of active guardrails & rules")
+	fmt.Fprintln(out, "  gojig -explain -workspace sandboxes/09_online_store -explain-format=html -explain-out=harness.html")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "  # 3. Quick terminal / LLM-compact introspection (or Mermaid diagram)")
+	fmt.Fprintln(out, "  gojig -explain -workspace . -explain-format=compact")
+	fmt.Fprintln(out, "  gojig -explain -workspace . -explain-format=mermaid")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "  # 4. Onboard a legacy Go repository (mine conventions + freeze existing debt)")
+	fmt.Fprintln(out, "  gojig -lint-preset standard -workspace /path/to/legacy")
+	fmt.Fprintln(out, "  gojig -mine-conventions -workspace /path/to/legacy")
+	fmt.Fprintln(out, "  gojig -baseline-snapshot -workspace /path/to/legacy")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "  # 5. 3-Level discovery (workspace proximity -> open-source library -> real AST signatures)")
+	fmt.Fprintln(out, "  gojig -workspace . -relative \"parse config\" -target-type \"Config\"")
+	fmt.Fprintln(out, "  gojig -discover \"rate limiter\"")
+	fmt.Fprintln(out, "  gojig -inspect-pkg \"go.uber.org/ratelimit\" -goal \"take token\"")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "  # 6. Run end-to-end feature generation (or 0-token Human LLM mode) with trace logging")
+	fmt.Fprintln(out, "  gojig -workspace sandboxes/01_task_service -goal \"Add Priority field to Task\" -trace-file traces.jsonl")
+	fmt.Fprintln(out, "  gojig -human -workspace sandboxes/01_task_service -goal \"Add Priority field to Task\"")
+	fmt.Fprintln(out, "  gojig -ab-summary traces.jsonl")
 }
 

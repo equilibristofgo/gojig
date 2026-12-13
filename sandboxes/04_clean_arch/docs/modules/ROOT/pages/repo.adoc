@@ -1,0 +1,36 @@
+= Package `repo`
+:gojig-slice: pkg:repo
+:gojig-ast-hash: 900d28b111d5
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Persistence layer defining `ProductRepository` and its in-memory implementation `MemoryProductRepo` (`NewMemoryProductRepo`).
+
+== Contract & Implementation
+
+`ProductRepository` abstracts `Save` and `FindByID` over `domain.Product`. `MemoryProductRepo` stores pointers in an in-memory map keyed by `Product.ID` with no external database persistence.
+
+== Concurrency & Caveats
+
+`MemoryProductRepo` synchronizes map access with `sync.RWMutex`. However, `FindByID` returns a live `*domain.Product` pointer from the internal map, so callers mutating fields like `Stock` outside the lock must coordinate externally.
+
+== Architecture & Layer Boundaries
+
+Depends solely on `domain` for `domain.Product` and `domain.ErrProductNotFound`, isolating storage details behind `ProductRepository` so `service` remains decoupled from the backing store.
+
+== Usage & Verification Notes
+
+Exercised transitively by `service` tests, with no standalone `repo` unit tests or `Example*` functions yet.
+
+== Usage Example
+
+[source,go]
+----
+r := NewMemoryProductRepo()
+_ = r.Save(&domain.Product{ID: "prod-1", Name: "Keyboard", Price: 120, Stock: 5})
+_, _ = r.FindByID("prod-1")
+----
+
+include::partial$repo-facts.adoc[]

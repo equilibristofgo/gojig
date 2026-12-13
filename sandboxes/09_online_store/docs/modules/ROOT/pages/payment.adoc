@@ -1,0 +1,15 @@
+= Package `payment`
+:gojig-slice: pkg:payment
+:gojig-ast-hash: a83b6937070e
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Payment abstraction (`PaymentGateway`) implemented by `StripeGateway` and `LegacyBankAdapter` wrapping `LegacyBankClient` (GoF Adapter).
+
+== Architecture & Layer Boundaries
+
+Depends on `domain` and adapts legacy bank transfer calls behind a unified `Charge` contract.
+
+include::partial$payment-facts.adoc[]

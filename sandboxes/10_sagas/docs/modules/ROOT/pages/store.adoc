@@ -1,0 +1,11 @@
+= Package `store`
+:gojig-slice: pkg:store
+:gojig-ast-hash: 70a6a37fec12
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Persistence layer for `SagaState` defining `SagaStore`, `MemorySagaStore`, and parameterized `SQLSagaStore` aligned with `sql/schema.sql` and `sql/queries.sql`.
+
+include::partial$store-facts.adoc[]

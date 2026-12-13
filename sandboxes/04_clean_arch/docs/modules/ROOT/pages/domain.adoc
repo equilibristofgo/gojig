@@ -1,0 +1,27 @@
+= Package `domain`
+:gojig-slice: pkg:domain
+:gojig-ast-hash: 12bdb7a073f8
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Core domain models (`Product`, `Order`) and domain sentinel errors for the clean-architecture order flow (leaf package with zero internal dependencies).
+
+== Error Semantics
+
+`ErrProductNotFound` signals a missing product lookup, `ErrInvalidQuantity` signals a non-positive order quantity, and `ErrInsufficientStock` signals requested quantity exceeding available `Product` stock. Upper layers (`repo` and `service`) return these errors so callers can inspect them with `errors.Is`.
+
+== Usage & Verification Notes
+
+`Product` and `Order` are exercised indirectly by `service` tests, while `Product.FindByID` and standalone `domain` unit/example tests are currently uncovered.
+
+== Usage Example
+
+[source,go]
+----
+p := &Product{ID: "prod-1", Name: "Keyboard", Price: 120.0, Stock: 5}
+_ = Order{ID: "ord-1", ProductID: p.ID, Quantity: 2, Total: 240.0}
+----
+
+include::partial$domain-facts.adoc[]

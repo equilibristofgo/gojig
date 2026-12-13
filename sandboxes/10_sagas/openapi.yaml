@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: Order Saga Orchestrator API
+  version: 1.0.0
+  description: Contract-first HTTP API triggering distributed order sagas over MQTT and SQL state storage.
+paths:
+  /sagas/orders:
+    post:
+      operationId: startOrderSaga
+      summary: Start an order fulfillment saga
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, sku, quantity, amount_cents]
+              properties:
+                order_id: { type: string }
+                sku: { type: string }
+                quantity: { type: integer, minimum: 1 }
+                amount_cents: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Saga completed or compensated
+        '400':
+          description: Invalid request payload
+  /sagas/orders/{id}:
+    get:
+      operationId: getOrderSaga
+      summary: Retrieve current persisted saga state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Persisted saga state
+        '404':
+          description: Saga not found

@@ -1,0 +1,27 @@
+= Package `styleharness`
+:gojig-slice: pkg:styleharness
+:gojig-ast-hash: cd096d530157
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Notification service (`Service`, `NewService`) backed by a `Sender` interface, intentionally designed to test dynamic `golangci-lint` + `.clef/*.go` `ruleguard` walls.
+
+== Error Semantics
+
+`ErrEmptyRecipient` is returned when `Notify` receives an empty recipient string; `NotifyWithRetry` wraps the last `Sender` failure with `%w` after exhausting retries.
+
+== Usage & Verification Notes
+
+`Notify` is covered by tests while `Service.NotifyWithRetry` and `Example*` tests are uncovered. Active `.clef/*.go` rules enforce hexagonal boundaries, resilience, concurrency, and banning direct `time.Now()` calls.
+
+== Usage Example
+
+[source,go]
+----
+svc := NewService(mySender)
+_, _ = svc.Notify("alice@example.com", "hello")
+----
+
+include::partial$styleharness-facts.adoc[]

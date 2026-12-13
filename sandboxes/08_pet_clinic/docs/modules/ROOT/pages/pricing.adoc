@@ -1,0 +1,15 @@
+= Package `pricing`
+:gojig-slice: pkg:pricing
+:gojig-ast-hash: 19fc1bed0675
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Composable Decorator + Strategy billing layer (`Treatment`, `BaseConsultation`, `Vaccination`, `LabWork`) paired with `BillingStrategy` (`StandardBilling`, `EmergencyBilling`, `VIPBilling`).
+
+== Architecture & Layer Boundaries
+
+Depends on `domain` and enforces GoF Decorator and Strategy patterns without kind-switches, verified by `.clef/gof_generic.go`.
+
+include::partial$pricing-facts.adoc[]

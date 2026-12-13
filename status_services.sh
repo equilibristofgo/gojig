@@ -3,8 +3,8 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "${SCRIPT_DIR}/.env" ] && set -a && source "${SCRIPT_DIR}/.env" && set +a
 
-SLM_ENDPOINT="${SLM_ENDPOINT:-http://localhost:8000/v3/chat/completions}"
-SLM_MODEL="${SLM_MODEL:-qwen2.5-coder:7b}"
+SLM_ENDPOINT="${SLM_ENDPOINT:-http://localhost:8081/v1/chat/completions}"
+SLM_MODEL="${SLM_MODEL:-qwen3.5:9b}"
 CLEF_ENDPOINT="${CLEF_ENDPOINT:-slm}"
 EMBEDDINGS_ENDPOINT="${EMBEDDINGS_ENDPOINT:-http://localhost:8005/v3/embeddings}"
 

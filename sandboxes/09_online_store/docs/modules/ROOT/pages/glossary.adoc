@@ -1,0 +1,93 @@
+= 09_online_store — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-auditlognotifier]]
+AuditLogNotifier::
+_[struct]_ in xref:notify.adoc[`notify`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/notify/notify.go#L41[`notify.go:41`,window=_blank]) — AuditLogNotifier logs order details to a file or console.
+
+[[term-basecart]]
+BaseCart::
+_[struct]_ in xref:discount.adoc[`discount`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/discount/discount.go#L15[`discount.go:15`,window=_blank]) — BaseCart is the starting cart total before decorators.
+
+[[term-coupondiscount]]
+CouponDiscount::
+_[struct]_ in xref:discount.adoc[`discount`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/discount/discount.go#L24[`discount.go:24`,window=_blank]) — CouponDiscount applies a percentage discount decorator.
+
+[[term-dispatcher]]
+Dispatcher::
+_[struct]_ in xref:notify.adoc[`notify`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/notify/notify.go#L14[`notify.go:14`,window=_blank]) — Dispatcher broadcasts order events to registered observers.
+
+[[term-emailnotifier]]
+EmailNotifier::
+_[struct]_ in xref:notify.adoc[`notify`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/notify/notify.go#L31[`notify.go:31`,window=_blank]) — EmailNotifier notifies observers via email.
+
+[[term-errinvalidorder]]
+ErrInvalidOrder::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L10[`models.go:10`,window=_blank]) — `var ErrInvalidOrder = errors.New("invalid order")`
+
+[[term-errinvalidproduct]]
+ErrInvalidProduct::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L9[`models.go:9`,window=_blank]) — `var ErrInvalidProduct = errors.New("invalid product")`
+
+[[term-erroutofstock]]
+ErrOutOfStock::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L11[`models.go:11`,window=_blank]) — `var ErrOutOfStock = errors.New("out of stock")`
+
+[[term-errpaymentfailed]]
+ErrPaymentFailed::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L12[`models.go:12`,window=_blank]) — `var ErrPaymentFailed = errors.New("payment failed")`
+
+[[term-giftwrap]]
+GiftWrap::
+_[struct]_ in xref:discount.adoc[`discount`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/discount/discount.go#L44[`discount.go:44`,window=_blank]) — GiftWrap adds 300 cents for gift wrapping.
+
+[[term-legacybankadapter]]
+LegacyBankAdapter::
+_[struct]_ in xref:payment.adoc[`payment`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/payment/payment.go#L44[`payment.go:44`,window=_blank]) — LegacyBankAdapter wraps LegacyBankClient to conform to PaymentGateway.
+
+[[term-legacybankclient]]
+LegacyBankClient::
+_[struct]_ in xref:payment.adoc[`payment`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/payment/payment.go#L14[`payment.go:14`,window=_blank]) — LegacyBankClient is an incompatible legacy banking SDK (Adaptee).
+
+[[term-order]]
+Order::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L23[`models.go:23`,window=_blank]) — Order represents a completed or pending customer order.
+
+[[term-orderobserver]]
+OrderObserver::
+_[interface]_ in xref:notify.adoc[`notify`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/notify/notify.go#L9[`notify.go:9`,window=_blank]) — OrderObserver receives notifications when an order is placed.
+
+[[term-paymentgateway]]
+PaymentGateway::
+_[interface]_ in xref:payment.adoc[`payment`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/payment/payment.go#L9[`payment.go:9`,window=_blank]) — PaymentGateway is the target payment interface (Strategy + Adapter).
+
+[[term-placeorderrequest]]
+PlaceOrderRequest::
+_[struct]_ in xref:checkout.adoc[`checkout`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/checkout/service.go#L12[`service.go:12`,window=_blank]) — PlaceOrderRequest holds the inputs for a checkout transaction.
+
+[[term-pricecalculator]]
+PriceCalculator::
+_[interface]_ in xref:discount.adoc[`discount`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/discount/discount.go#L6[`discount.go:6`,window=_blank]) — PriceCalculator computes a cart subtotal and summary (Decorator interface).
+
+[[term-product]]
+Product::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/domain/models.go#L16[`models.go:16`,window=_blank]) — Product represents an item sold in the online store.
+
+[[term-service]]
+Service::
+_[struct]_ in xref:checkout.adoc[`checkout`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/checkout/service.go#L22[`service.go:22`,window=_blank]) — Service is the Checkout Facade coordinating stock, pricing, payment, and notifications.
+
+[[term-stockmanager]]
+StockManager::
+_[struct]_ in xref:inventory.adoc[`inventory`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/inventory/inventory.go#L11[`inventory.go:11`,window=_blank]) — StockManager tracks and reserves product stock safely across goroutines.
+
+[[term-stripegateway]]
+StripeGateway::
+_[struct]_ in xref:payment.adoc[`payment`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/09_online_store/payment/payment.go#L33[`payment.go:33`,window=_blank]) — StripeGateway implements PaymentGateway using a hypothetical Stripe service.
+

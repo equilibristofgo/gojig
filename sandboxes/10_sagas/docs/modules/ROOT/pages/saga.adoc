@@ -1,0 +1,15 @@
+= Package `saga`
+:gojig-slice: pkg:saga
+:gojig-ast-hash: 05665cda7485
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Distributed `OrderSagaOrchestrator` (`NewOrderSagaOrchestrator`) coordinating Inventory and Payment microservices over MQTT topics with automatic `inventory/compensate` rollback on payment failure.
+
+== Architecture & Layer Boundaries
+
+Depends on `broker.MQTTBroker` and `store.SagaStore`; emits `orders/created` and `inventory/reserve`, advances to `payment/charge` on `inventory/reserved`, and triggers `inventory/compensate` on `payment/failed`.
+
+include::partial$saga-facts.adoc[]

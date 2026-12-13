@@ -1,0 +1,44 @@
+= 10_sagas — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `10_sagas` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 4 | 4 | 0 | 0
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:broker.adoc[`broker`] | `broker` | fresh | `6d7fc23a992b` | MQTT publish/subscribe abstraction (`MQTTBroker`, `MessageHandler`) with a deterministic thread-safe `MemoryMQTTBroker` (`NewMemoryMQTTBroker`) for microservice event choreography.
+| xref:store.adoc[`store`] | `store` | fresh | `70a6a37fec12` | Persistence layer for `SagaState` defining `SagaStore`, `MemorySagaStore`, and parameterized `SQLSagaStore` aligned with `sql/schema.sql` and `sql/queries.sql`.
+| xref:saga.adoc[`saga`] | `saga` | fresh | `05665cda7485` | Distributed `OrderSagaOrchestrator` (`NewOrderSagaOrchestrator`) coordinating Inventory and Payment microservices over MQTT topics with automatic `inventory/compensate` rollback on payment failure.
+| xref:api.adoc[`api`] | `api` | fresh | `6dce37dbe85d` | Contract-first HTTP `Server` (`NewServer`) exposing `POST /sagas/orders` and `GET /sagas/orders/\{id}` matching `openapi.yaml`.
+|===
+
+== Package Dependency DAG (Leaf → Root)
+
+Packages are interviewed and documented in topological order so lower layers establish contracts first:
+
+. xref:broker.adoc[`broker`] (`broker`) — _leaf package (0 internal deps)_
+. xref:store.adoc[`store`] (`store`) — _leaf package (0 internal deps)_
+. xref:saga.adoc[`saga`] (`saga`) → depends on xref:broker.adoc[`broker`], xref:store.adoc[`store`]
+. xref:api.adoc[`api`] (`api`) → depends on xref:saga.adoc[`saga`], xref:store.adoc[`store`]

@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "workspace_name": "10_sagas",
+  "slices": {
+    "pkg:api": {
+      "slice_id": "pkg:api",
+      "package_name": "api",
+      "rel_dir": "api",
+      "ast_hash": "6dce37dbe85d",
+      "answer": {
+        "slice_id": "pkg:api",
+        "ast_hash": "6dce37dbe85d",
+        "summary": "Contract-first HTTP `Server` (`NewServer`) exposing `POST /sagas/orders` and `GET /sagas/orders/{id}` matching `openapi.yaml`.",
+        "answers": {
+          "architecture": "Thin HTTP adapter over `saga.OrderSagaOrchestrator` and `store.ErrSagaNotFound`; zero SQL or MQTT logic lives in the HTTP layer."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 490,
+          "output_tokens": 120,
+          "duration_ms": 820
+        },
+        "updated_at": "2026-12-13T13:14:54.263883923Z"
+      }
+    },
+    "pkg:broker": {
+      "slice_id": "pkg:broker",
+      "package_name": "broker",
+      "rel_dir": "broker",
+      "ast_hash": "6d7fc23a992b",
+      "answer": {
+        "slice_id": "pkg:broker",
+        "ast_hash": "6d7fc23a992b",
+        "summary": "MQTT publish/subscribe abstraction (`MQTTBroker`, `MessageHandler`) with a deterministic thread-safe `MemoryMQTTBroker` (`NewMemoryMQTTBroker`) for microservice event choreography.",
+        "glossary": {
+          "MQTT Topic Contract": "AsyncAPI-declared publish/subscribe channel verified against Go AST Publish/Subscribe calls at 0 LLM tokens."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 430,
+          "output_tokens": 110,
+          "duration_ms": 780
+        },
+        "updated_at": "2026-12-13T13:14:44.850545704Z"
+      }
+    },
+    "pkg:saga": {
+      "slice_id": "pkg:saga",
+      "package_name": "saga",
+      "rel_dir": "saga",
+      "ast_hash": "05665cda7485",
+      "answer": {
+        "slice_id": "pkg:saga",
+        "ast_hash": "05665cda7485",
+        "summary": "Distributed `OrderSagaOrchestrator` (`NewOrderSagaOrchestrator`) coordinating Inventory and Payment microservices over MQTT topics with automatic `inventory/compensate` rollback on payment failure.",
+        "answers": {
+          "architecture": "Depends on `broker.MQTTBroker` and `store.SagaStore`; emits `orders/created` and `inventory/reserve`, advances to `payment/charge` on `inventory/reserved`, and triggers `inventory/compensate` on `payment/failed`."
+        },
+        "glossary": {
+          "Saga Compensation": "Automatic compensating event (inventory/compensate) published over MQTT when a downstream step (payment/failed) aborts the distributed transaction."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 580,
+          "output_tokens": 150,
+          "duration_ms": 910
+        },
+        "updated_at": "2026-12-13T13:14:45.183091708Z"
+      }
+    },
+    "pkg:store": {
+      "slice_id": "pkg:store",
+      "package_name": "store",
+      "rel_dir": "store",
+      "ast_hash": "70a6a37fec12",
+      "answer": {
+        "slice_id": "pkg:store",
+        "ast_hash": "70a6a37fec12",
+        "summary": "Persistence layer for `SagaState` defining `SagaStore`, `MemorySagaStore`, and parameterized `SQLSagaStore` aligned with `sql/schema.sql` and `sql/queries.sql`.",
+        "glossary": {
+          "SagaState": "Persisted lifecycle snapshot of a distributed order transaction (PENDING, COMPLETED, or COMPENSATED)."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 520,
+          "output_tokens": 125,
+          "duration_ms": 840
+        },
+        "updated_at": "2026-12-13T13:14:45.020330896Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+= 09_online_store — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `09_online_store` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 6 | 6 | 0 | 0
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:discount.adoc[`discount`] | `discount` | fresh | `d2a184ba891a` | Composable pricing decorators (`BaseCart`, `CouponDiscount`, `GiftWrap`) implementing `PriceCalculator` plus `ShippingStrategy` (`StandardShipping`, `ExpressShipping`).
+| xref:domain.adoc[`domain`] | `domain` | fresh | `93a75b346d7a` | Pure domain entities (`Product`, `Order`) with validated factories (`NewProduct`, `NewOrder`) and sentinel errors (`ErrInvalidProduct`, `ErrInvalidOrder`, `ErrOutOfStock`, `ErrPaymentFailed`).
+| xref:inventory.adoc[`inventory`] | `inventory` | fresh | `efc4c0713cf5` | Concurrency-safe stock reservation manager (`StockManager`, `NewStockManager`) exposing `Reserve`, `Release`, and `Available`.
+| xref:notify.adoc[`notify`] | `notify` | fresh | `4c77c34aa1db` | Observer notification bus (`OrderObserver`, `Dispatcher`) with concrete subscribers `EmailNotifier` and `AuditLogNotifier`.
+| xref:payment.adoc[`payment`] | `payment` | fresh | `a83b6937070e` | Payment abstraction (`PaymentGateway`) implemented by `StripeGateway` and `LegacyBankAdapter` wrapping `LegacyBankClient` (GoF Adapter).
+| xref:checkout.adoc[`checkout`] | `checkout` | fresh | `d8a13e05db1c` | Checkout facade (`Service`, `NewService`) coordinating `PlaceOrder` across `domain`, `discount`, `inventory`, `payment`, and `notify`.
+|===
+
+== Package Dependency DAG (Leaf → Root)
+
+Packages are interviewed and documented in topological order so lower layers establish contracts first:
+
+. xref:discount.adoc[`discount`] (`discount`) — _leaf package (0 internal deps)_
+. xref:domain.adoc[`domain`] (`domain`) — _leaf package (0 internal deps)_
+. xref:inventory.adoc[`inventory`] (`inventory`) → depends on xref:domain.adoc[`domain`]
+. xref:notify.adoc[`notify`] (`notify`) → depends on xref:domain.adoc[`domain`]
+. xref:payment.adoc[`payment`] (`payment`) → depends on xref:domain.adoc[`domain`]
+. xref:checkout.adoc[`checkout`] (`checkout`) → depends on xref:discount.adoc[`discount`], xref:domain.adoc[`domain`], xref:inventory.adoc[`inventory`], xref:notify.adoc[`notify`], xref:payment.adoc[`payment`]

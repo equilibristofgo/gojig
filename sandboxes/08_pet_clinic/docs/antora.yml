@@ -1,0 +1,6 @@
+name: 08-pet-clinic
+title: 08_pet_clinic
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

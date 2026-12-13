@@ -1,0 +1,54 @@
+= 06_style_harness — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:styleharness.adoc[`pkg:styleharness`] | fresh | `cd096d530157` | PASS (0 unknown symbols) | `2026-12-13 10:52:38`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:styleharness` | `mcp-interview` | `host-llm` | 520 | 150 | 0.96s
+| *Total* | — | — | *520* | *150* | *0.96s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *46.2%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L28[`notifier.go:28`,window=_blank] | `NewService` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L37[`notifier.go:37`,window=_blank] | `Notify` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/notifier.go#L54[`notifier.go:54`,window=_blank] | `NotifyWithRetry` | `0.0%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: `.golangci.yml` present
+* *Active `.clef/*.go` ruleguard files*: `.clef/arch_hexagonal.go`, `.clef/concurrency.go`, `.clef/resilience.go`, `.clef/rules.go`
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 7 across 1 package(s)
+* *AST traits detected*: 3
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

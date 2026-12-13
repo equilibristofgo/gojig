@@ -1,0 +1,6 @@
+name: 05-discovery-and-relative
+title: 05_discovery_and_relative
+version: 'dev'
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

@@ -1,0 +1,30 @@
+= Package `service`
+:gojig-slice: pkg:service
+:gojig-ast-hash: fd2ed14e29d9
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Application service layer exposing `OrderService` (`NewOrderService`) to validate stock and place orders via `PlaceOrder`.
+
+== Architecture & Layer Boundaries
+
+Depends on `repo.ProductRepository` (dependency inversion over `repo`) and `domain` types/errors (`domain.Product`, `domain.Order`, `domain.ErrInvalidQuantity`, `domain.ErrInsufficientStock`). `PlaceOrder` validates quantity, looks up the product, decrements `Product.Stock`, and creates a sequentially numbered `domain.Order`.
+
+== Usage & Verification Notes
+
+`TestPlaceOrderSuccess` and `TestPlaceOrderInsufficientStock` verify happy path and stock validation; non-positive quantities (`domain.ErrInvalidQuantity`), missing products, concurrent `PlaceOrder` calls (note `nextID` and `Stock` mutation are not synchronized), and `Example*` tests are not yet covered.
+
+== Usage Example
+
+[source,go]
+----
+r := repo.NewMemoryProductRepo()
+_ = r.Save(&domain.Product{ID: "prod-1", Name: "Keyboard", Price: 120, Stock: 5})
+svc := NewOrderService(r)
+order, _ := svc.PlaceOrder("prod-1", 2)
+_ = order
+----
+
+include::partial$service-facts.adoc[]

@@ -2,6 +2,7 @@ package embeddings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -73,10 +74,15 @@ func (wrs *WorkspaceRelativeSearcher) SearchRelative(ctx context.Context, query,
 		return nil, fmt.Errorf("failed to walk workspace: %w", err)
 	}
 
+	// Also index verified living documentation (.clef/doc_state.json, .clef/repo-map.md)
+	// so semantic queries match domain intent, glossary terms, and layer boundaries.
+	docChunks := extractLivingDocChunks(wrs.workspaceDir)
+	allChunks = append(allChunks, docChunks...)
+
 	if len(allChunks) == 0 {
 		return &RelativeSearchResult{
 			Query:   query,
-			Summary: "No Go source symbols found in workspace.",
+			Summary: "No Go source symbols or living docs found in workspace.",
 		}, nil
 	}
 
@@ -105,7 +111,90 @@ func (wrs *WorkspaceRelativeSearcher) SearchRelative(ctx context.Context, query,
 		TargetType:      targetType,
 		Matches:         matches,
 		SiblingPackages: packagesFound,
-		Summary:         fmt.Sprintf("Found %d relative code symbols in workspace.", len(matches)),
+		Summary:         fmt.Sprintf("Found %d relative code & living-doc matches in workspace (indexed %d doc chunk(s)).", len(matches), len(docChunks)),
 	}, nil
+}
+
+type docStateIndexPayload struct {
+	Slices map[string]struct {
+		SliceID     string `json:"slice_id"`
+		PackageName string `json:"package_name"`
+		RelDir      string `json:"rel_dir"`
+		Answer      struct {
+			Summary  string            `json:"summary"`
+			Answers  map[string]string `json:"answers"`
+			Glossary map[string]string `json:"glossary"`
+		} `json:"answer"`
+	} `json:"slices"`
+}
+
+func extractLivingDocChunks(workspaceDir string) []CodeChunk {
+	var chunks []CodeChunk
+
+	statePath := filepath.Join(workspaceDir, ".clef", "doc_state.json")
+	if raw, err := os.ReadFile(statePath); err == nil {
+		var st docStateIndexPayload
+		if err := json.Unmarshal(raw, &st); err == nil {
+			for _, rec := range st.Slices {
+				var docParts []string
+				if strings.TrimSpace(rec.Answer.Summary) != "" {
+					docParts = append(docParts, rec.Answer.Summary)
+				}
+				for k, v := range rec.Answer.Answers {
+					if strings.TrimSpace(v) != "" {
+						docParts = append(docParts, k+": "+v)
+					}
+				}
+				if len(docParts) > 0 {
+					full := strings.Join(docParts, "\n")
+					chunks = append(chunks, CodeChunk{
+						ID:        "doc:" + rec.SliceID,
+						Package:   rec.PackageName,
+						Name:      rec.SliceID,
+						Type:      ChunkLivingDoc,
+						Signature: fmt.Sprintf("living-doc %s (%s)", rec.PackageName, rec.RelDir),
+						Doc:       rec.Answer.Summary,
+						File:      statePath,
+						FullText:  rec.PackageName + " " + rec.RelDir + " " + full,
+					})
+				}
+				for term, def := range rec.Answer.Glossary {
+					if strings.TrimSpace(term) == "" || strings.TrimSpace(def) == "" {
+						continue
+					}
+					chunks = append(chunks, CodeChunk{
+						ID:        "glossary:" + rec.SliceID + ":" + term,
+						Package:   rec.PackageName,
+						Name:      term,
+						Type:      ChunkGlossary,
+						Signature: fmt.Sprintf("glossary %s (%s)", term, rec.PackageName),
+						Doc:       def,
+						File:      filepath.Join(workspaceDir, "docs", "modules", "ROOT", "pages", "glossary.adoc"),
+						FullText:  term + " " + rec.PackageName + " " + def,
+					})
+				}
+			}
+		}
+	}
+
+	repoMapPath := filepath.Join(workspaceDir, ".clef", "repo-map.md")
+	if raw, err := os.ReadFile(repoMapPath); err == nil && strings.TrimSpace(string(raw)) != "" {
+		text := string(raw)
+		if len(text) > 4000 {
+			text = text[:4000]
+		}
+		chunks = append(chunks, CodeChunk{
+			ID:        "doc:repo-map",
+			Package:   "workspace",
+			Name:      "repo-map",
+			Type:      ChunkRepoMap,
+			Signature: ".clef/repo-map.md",
+			Doc:       "Deterministic workspace package map and active .clef rules",
+			File:      repoMapPath,
+			FullText:  text,
+		})
+	}
+
+	return chunks
 }
 

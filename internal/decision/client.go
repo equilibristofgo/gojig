@@ -55,7 +55,7 @@ func NewClefClient(endpoint string) *ClefClient {
 	}
 	return &ClefClient{
 		endpoint: endpoint,
-		model:    "qwen2.5-coder:7b",
+		model:    "qwen3.5:9b",
 		httpClient: &http.Client{
 			Timeout: 45 * time.Second,
 		},
@@ -63,13 +63,13 @@ func NewClefClient(endpoint string) *ClefClient {
 }
 
 // NewOpenAIDecisionClient routes multiple-choice decisions to an OpenAI-compatible
-// /chat/completions endpoint (e.g. Qwen 2.5 Coder 14B on OVMS) instead of Clef-Flash.
+// /chat/completions endpoint (e.g. Qwen 3.5 9B on llama.cpp Vulkan) instead of Clef-Flash.
 func NewOpenAIDecisionClient(endpoint, model string) *ClefClient {
 	if endpoint == "" {
-		endpoint = "http://localhost:8000/v3/chat/completions"
+		endpoint = "http://localhost:8081/v1/chat/completions"
 	}
 	if model == "" {
-		model = "qwen2.5-coder:7b"
+		model = "qwen3.5:9b"
 	}
 	return &ClefClient{
 		endpoint: endpoint,
