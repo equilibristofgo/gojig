@@ -1,0 +1,12 @@
+= Package `gofgeneric`
+:gojig-slice: pkg:generic_rules
+:gojig-ast-hash: e4578522e78d
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$generic-rules-facts.adoc[]

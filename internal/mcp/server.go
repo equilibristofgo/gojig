@@ -41,6 +41,13 @@ type WorkflowHandlers struct {
 	LintPresetFn       func(ctx context.Context, preset string, writeConfig bool) (string, error)
 	BaselineSnapshotFn func(ctx context.Context) (string, error)
 	MineConventionsFn  func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error)
+	ExplainHarnessFn   func(ctx context.Context, scope, format string) (string, error)
+	DocNextSliceFn     func(ctx context.Context) (string, error)
+	DocCommitSliceFn   func(ctx context.Context, answerJSON string, renderAntora bool) (string, error)
+	AuditContractsFn    func(ctx context.Context) (string, error)
+	GenerateContractsFn func(ctx context.Context, enforceRules bool) (string, error)
+	InitWorkspaceFn     func(ctx context.Context) (string, error)
+	PreparePRFn         func(ctx context.Context, title string) (string, error)
 }
 
 type Server struct {
@@ -416,6 +423,91 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 					},
 				},
 			},
+			{
+				"name":        "go_explain_harness",
+				"description": "[Live Introspection & Playbooks] Explains every internal guardrail active in this workspace (binaries, linter preset, .clef rules, shrinking baseline, fuzz/bench targets), recommended MCP tool workflows, and the last Phase 3 verification receipt.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"scope": map[string]interface{}{
+							"type":        "string",
+							"description": "Section to inspect: 'all' (default), 'pipeline', 'workspace', 'rules', 'workflows', or 'last_run'",
+						},
+						"format": map[string]interface{}{
+							"type":        "string",
+							"description": "Output format: 'markdown' (default, includes live Mermaid), 'compact' (token-efficient for LLMs), 'json', 'mermaid', or 'html' (self-contained visual guide)",
+						},
+					},
+				},
+			},
+			{
+				"name":        "go_doc_next_slice",
+				"description": "[Living Docs Interview: Read-Only] Deterministically inspects the Go AST (0 tokens) and returns the next missing or stale package slice with exported symbols, detected AST traits, and targeted questions for the LLM to answer.",
+				"inputSchema": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+			{
+				"name":        "go_doc_commit_slice",
+				"description": "[Living Docs Interview: Verify & Render] Validates the LLM's structured documentation answer against the live AST (dead-symbol check), persists .clef/doc_state.json, and renders Antora AsciiDoc (.adoc) pages and deterministic partials.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"answer_json": map[string]interface{}{
+							"type":        "string",
+							"description": "JSON object with slice_id, ast_hash, summary, answers (map of question_id -> answer), and optional usage_example.",
+						},
+						"render_antora": map[string]interface{}{
+							"type":        "boolean",
+							"description": "Whether to render/update the Antora AsciiDoc tree under docs/ (default: true).",
+						},
+					},
+					"required": []string{"answer_json"},
+				},
+			},
+			{
+				"name":        "go_audit_contracts",
+				"description": "[Contracts, Security & Perf Audit: Read-Only, 0 Tokens] Audits OpenAPI 3.x route drift, database/sql injection & rows.Close() safety, hardcoded secrets, and benchmark regressions.",
+				"inputSchema": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+			{
+				"name":        "go_generate_contracts",
+				"description": "[Contract-First Codegen: 0 Tokens] Runs deterministic code generation from openapi.yaml (oapi-codegen/go generate) and sqlc.yaml (sqlc generate), and optionally writes .clef/contract_first.go ruleguard walls forcing API/SQL changes through specs first.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"enforce_rules": map[string]interface{}{
+							"type":        "boolean",
+							"description": "If true, writes .clef/contract_first.go ruleguard rules blocking handwritten HandleFunc and raw database/sql calls.",
+						},
+					},
+				},
+			},
+			{
+				"name":        "go_init_workspace",
+				"description": "[New Repo Quickstart: 0 Tokens] Non-destructively bootstraps gojig in a Go repository: probes PATH binaries, writes .roo/mcp.json (if absent), sets default lint preset, generates .clef/repo-map.md, and prints onboarding steps.",
+				"inputSchema": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+			{
+				"name":        "go_prepare_pr",
+				"description": "[Verified PR Delivery: Read-Only, 0 Tokens] Runs go vet, go test -race, secret scan, and living-docs freshness gate to draft an evidence-backed Pull Request (always requires human sign-off; never auto-pushes).",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"title": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional conventional PR title hint (e.g. 'fix(storage): map sql.ErrNoRows').",
+						},
+					},
+				},
+			},
 		}
 		return &RPCResponse{
 			JSONRPC: "2.0",
@@ -586,6 +678,64 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				}
 				createBaseline, _ := params.Arguments["create_baseline"].(bool)
 				output, err = s.handlers.MineConventionsFn(toolCtx, approved, createBaseline)
+			}
+
+		case "go_explain_harness":
+			if s.handlers.ExplainHarnessFn == nil {
+				err = fmt.Errorf("go_explain_harness handler not configured")
+			} else {
+				scope, _ := params.Arguments["scope"].(string)
+				format, _ := params.Arguments["format"].(string)
+				output, err = s.handlers.ExplainHarnessFn(toolCtx, scope, format)
+			}
+
+		case "go_doc_next_slice":
+			if s.handlers.DocNextSliceFn == nil {
+				err = fmt.Errorf("go_doc_next_slice handler not configured")
+			} else {
+				output, err = s.handlers.DocNextSliceFn(toolCtx)
+			}
+
+		case "go_doc_commit_slice":
+			if s.handlers.DocCommitSliceFn == nil {
+				err = fmt.Errorf("go_doc_commit_slice handler not configured")
+			} else {
+				answerJSON, _ := params.Arguments["answer_json"].(string)
+				renderAntora := true
+				if v, ok := params.Arguments["render_antora"].(bool); ok {
+					renderAntora = v
+				}
+				output, err = s.handlers.DocCommitSliceFn(toolCtx, answerJSON, renderAntora)
+			}
+
+		case "go_audit_contracts":
+			if s.handlers.AuditContractsFn == nil {
+				err = fmt.Errorf("go_audit_contracts handler not configured")
+			} else {
+				output, err = s.handlers.AuditContractsFn(toolCtx)
+			}
+
+		case "go_generate_contracts":
+			if s.handlers.GenerateContractsFn == nil {
+				err = fmt.Errorf("go_generate_contracts handler not configured")
+			} else {
+				enforce, _ := params.Arguments["enforce_rules"].(bool)
+				output, err = s.handlers.GenerateContractsFn(toolCtx, enforce)
+			}
+
+		case "go_init_workspace":
+			if s.handlers.InitWorkspaceFn == nil {
+				err = fmt.Errorf("go_init_workspace handler not configured")
+			} else {
+				output, err = s.handlers.InitWorkspaceFn(toolCtx)
+			}
+
+		case "go_prepare_pr":
+			if s.handlers.PreparePRFn == nil {
+				err = fmt.Errorf("go_prepare_pr handler not configured")
+			} else {
+				title, _ := params.Arguments["title"].(string)
+				output, err = s.handlers.PreparePRFn(toolCtx, title)
 			}
 
 		default:

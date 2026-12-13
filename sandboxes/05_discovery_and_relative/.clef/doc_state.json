@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "workspace_name": "05_discovery_and_relative",
+  "slices": {
+    "pkg:main": {
+      "slice_id": "pkg:main",
+      "package_name": "main",
+      "rel_dir": ".",
+      "ast_hash": "07bfbe755650",
+      "answer": {
+        "slice_id": "pkg:main",
+        "ast_hash": "07bfbe755650",
+        "summary": "Simulates an API gateway (`APIGateway`, `NewAPIGateway`) with an injected `TokenBucketLimiter` interface used to validate 3-level library discovery and relative workspace search.",
+        "answers": {
+          "usage_and_gaps": "`HandleRequest` accepts a `context.Context` and `clientID`, invokes `TokenBucketLimiter.Take` when configured, and formats a timestamped response. Unit tests cover basic request handling, with no `Example*` tests yet."
+        },
+        "usage_example": "gw := NewAPIGateway(nil)\n_, _ = gw.HandleRequest(context.Background(), \"client-1\")",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 410,
+          "output_tokens": 120,
+          "duration_ms": 820
+        },
+        "updated_at": "2026-12-13T10:52:38.283867696Z"
+      }
+    }
+  }
+}

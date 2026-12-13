@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "workspace_name": "04_clean_arch",
+  "slices": {
+    "pkg:domain": {
+      "slice_id": "pkg:domain",
+      "package_name": "domain",
+      "rel_dir": "domain",
+      "ast_hash": "12bdb7a073f8",
+      "answer": {
+        "slice_id": "pkg:domain",
+        "ast_hash": "12bdb7a073f8",
+        "summary": "Core domain models (`Product`, `Order`) and domain sentinel errors for the clean-architecture order flow (leaf package with zero internal dependencies).",
+        "answers": {
+          "errors": "`ErrProductNotFound` signals a missing product lookup, `ErrInvalidQuantity` signals a non-positive order quantity, and `ErrInsufficientStock` signals requested quantity exceeding available `Product` stock. Upper layers (`repo` and `service`) return these errors so callers can inspect them with `errors.Is`.",
+          "usage_and_gaps": "`Product` and `Order` are exercised indirectly by `service` tests, while `Product.FindByID` and standalone `domain` unit/example tests are currently uncovered."
+        },
+        "usage_example": "p := \u0026Product{ID: \"prod-1\", Name: \"Keyboard\", Price: 120.0, Stock: 5}\n_ = Order{ID: \"ord-1\", ProductID: p.ID, Quantity: 2, Total: 240.0}",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 480,
+          "output_tokens": 145,
+          "duration_ms": 980
+        },
+        "updated_at": "2026-12-13T10:19:58.388236374Z"
+      }
+    },
+    "pkg:repo": {
+      "slice_id": "pkg:repo",
+      "package_name": "repo",
+      "rel_dir": "repo",
+      "ast_hash": "900d28b111d5",
+      "answer": {
+        "slice_id": "pkg:repo",
+        "ast_hash": "900d28b111d5",
+        "summary": "Persistence layer defining `ProductRepository` and its in-memory implementation `MemoryProductRepo` (`NewMemoryProductRepo`).",
+        "answers": {
+          "architecture": "Depends solely on `domain` for `domain.Product` and `domain.ErrProductNotFound`, isolating storage details behind `ProductRepository` so `service` remains decoupled from the backing store.",
+          "concurrency_caveats": "`MemoryProductRepo` synchronizes map access with `sync.RWMutex`. However, `FindByID` returns a live `*domain.Product` pointer from the internal map, so callers mutating fields like `Stock` outside the lock must coordinate externally.",
+          "contract": "`ProductRepository` abstracts `Save` and `FindByID` over `domain.Product`. `MemoryProductRepo` stores pointers in an in-memory map keyed by `Product.ID` with no external database persistence.",
+          "usage_and_gaps": "Exercised transitively by `service` tests, with no standalone `repo` unit tests or `Example*` functions yet."
+        },
+        "usage_example": "r := NewMemoryProductRepo()\n_ = r.Save(\u0026domain.Product{ID: \"prod-1\", Name: \"Keyboard\", Price: 120, Stock: 5})\n_, _ = r.FindByID(\"prod-1\")",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 590,
+          "output_tokens": 175,
+          "duration_ms": 1180
+        },
+        "updated_at": "2026-12-13T10:20:17.493413639Z"
+      }
+    },
+    "pkg:service": {
+      "slice_id": "pkg:service",
+      "package_name": "service",
+      "rel_dir": "service",
+      "ast_hash": "fd2ed14e29d9",
+      "answer": {
+        "slice_id": "pkg:service",
+        "ast_hash": "fd2ed14e29d9",
+        "summary": "Application service layer exposing `OrderService` (`NewOrderService`) to validate stock and place orders via `PlaceOrder`.",
+        "answers": {
+          "architecture": "Depends on `repo.ProductRepository` (dependency inversion over `repo`) and `domain` types/errors (`domain.Product`, `domain.Order`, `domain.ErrInvalidQuantity`, `domain.ErrInsufficientStock`). `PlaceOrder` validates quantity, looks up the product, decrements `Product.Stock`, and creates a sequentially numbered `domain.Order`.",
+          "usage_and_gaps": "`TestPlaceOrderSuccess` and `TestPlaceOrderInsufficientStock` verify happy path and stock validation; non-positive quantities (`domain.ErrInvalidQuantity`), missing products, concurrent `PlaceOrder` calls (note `nextID` and `Stock` mutation are not synchronized), and `Example*` tests are not yet covered."
+        },
+        "usage_example": "r := repo.NewMemoryProductRepo()\n_ = r.Save(\u0026domain.Product{ID: \"prod-1\", Name: \"Keyboard\", Price: 120, Stock: 5})\nsvc := NewOrderService(r)\norder, _ := svc.PlaceOrder(\"prod-1\", 2)\n_ = order",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 520,
+          "output_tokens": 165,
+          "duration_ms": 1090
+        },
+        "updated_at": "2026-12-13T10:20:27.356654258Z"
+      }
+    }
+  }
+}

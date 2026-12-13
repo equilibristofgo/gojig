@@ -1,0 +1,11 @@
+= Package `discount`
+:gojig-slice: pkg:discount
+:gojig-ast-hash: d2a184ba891a
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Composable pricing decorators (`BaseCart`, `CouponDiscount`, `GiftWrap`) implementing `PriceCalculator` plus `ShippingStrategy` (`StandardShipping`, `ExpressShipping`).
+
+include::partial$discount-facts.adoc[]

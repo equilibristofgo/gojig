@@ -1,0 +1,12 @@
+= Package `beverage`
+:gojig-slice: pkg:09_template_method
+:gojig-ast-hash: e7dfc0c338a6
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$09-template-method-facts.adoc[]

@@ -9,8 +9,8 @@
       ],
       "env": {
         "CLEF_ENDPOINT": "slm",
-        "SLM_ENDPOINT": "http://127.0.0.1:8000/v3/chat/completions",
-        "SLM_MODEL": "qwen2.5-coder:7b"
+        "SLM_ENDPOINT": "http://127.0.0.1:8081/v1/chat/completions",
+        "SLM_MODEL": "qwen3.5:9b"
       },
       "alwaysAllow": [
         "implement_go_feature",

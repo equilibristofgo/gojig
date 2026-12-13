@@ -1,0 +1,8 @@
+* xref:index.adoc[Overview]
+* xref:broker.adoc[Package `broker` (broker)]
+* xref:store.adoc[Package `store` (store)]
+* xref:saga.adoc[Package `saga` (saga)]
+* xref:api.adoc[Package `api` (api)]
+* xref:glossary.adoc[Domain Glossary]
+* xref:rules.adoc[Architecture Rules (ADRs)]
+* xref:evidence.adoc[Verification & Evidence]

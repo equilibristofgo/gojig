@@ -9,36 +9,44 @@ import (
 )
 
 var (
+	// ErrUserNotFound is returned when no user exists for the requested ID.
 	ErrUserNotFound = errors.New("user not found")
+	// ErrInvalidEmail is returned when Create receives a user with an empty email.
 	ErrInvalidEmail = errors.New("invalid email format")
 )
 
+// User represents a user record exposed over the HTTP JSON API.
 type User struct {
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
 	Name      string    `json:"name"`
 	Age       int       `json:"age"`
 	CreatedAt time.Time `json:"created_at"`
-	Priority  string    `json:"priority"` // Added Priority field
+	Priority  string    `json:"priority"`
 }
 
+// UserStore defines the persistence contract used by Server.
 type UserStore interface {
 	Create(user *User) error
 	Get(id string) (*User, error)
 	List() []*User
+	FilterByPriority(priority string) ([]*User, error)
 }
 
+// MemoryUserStore is an in-memory, RWMutex-synchronized implementation of UserStore.
 type MemoryUserStore struct {
 	mu    sync.RWMutex
 	users map[string]*User
 }
 
+// NewMemoryUserStore creates an initialized, empty MemoryUserStore.
 func NewMemoryUserStore() *MemoryUserStore {
 	return &MemoryUserStore{
 		users: make(map[string]*User),
 	}
 }
 
+// Create validates and stores a user in memory.
 func (s *MemoryUserStore) Create(user *User) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,6 +63,7 @@ func (s *MemoryUserStore) Create(user *User) error {
 	return nil
 }
 
+// Get returns the user for id, or ErrUserNotFound if not present.
 func (s *MemoryUserStore) Get(id string) (*User, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -65,6 +74,7 @@ func (s *MemoryUserStore) Get(id string) (*User, error) {
 	return u, nil
 }
 
+// List returns all stored users in non-deterministic map iteration order.
 func (s *MemoryUserStore) List() []*User {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -75,10 +85,11 @@ func (s *MemoryUserStore) List() []*User {
 	return res
 }
 
+// FilterByPriority returns all stored users matching the given priority level.
 func (s *MemoryUserStore) FilterByPriority(priority string) ([]*User, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	var filtered []*User
+	filtered := make([]*User, 0)
 	for _, u := range s.users {
 		if u.Priority == priority {
 			filtered = append(filtered, u)
@@ -87,11 +98,13 @@ func (s *MemoryUserStore) FilterByPriority(priority string) ([]*User, error) {
 	return filtered, nil
 }
 
+// Server exposes UserStore operations over a standard net/http ServeMux.
 type Server struct {
 	store  UserStore
 	router *http.ServeMux
 }
 
+// NewServer creates a Server wired with all user HTTP routes.
 func NewServer(store UserStore) *Server {
 	s := &Server{
 		store:  store,
@@ -105,9 +118,10 @@ func (s *Server) routes() {
 	s.router.HandleFunc("GET /users", s.handleListUsers)
 	s.router.HandleFunc("POST /users", s.handleCreateUser)
 	s.router.HandleFunc("GET /users/", s.handleGetUser)
-	s.router.HandleFunc("GET /users/priority/", s.handleFilterByPriority) // Added route for filtering by priority
+	s.router.HandleFunc("GET /users/priority/", s.handleFilterByPriority)
 }
 
+// ServeHTTP dispatches incoming HTTP requests to the internal router.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.router.ServeHTTP(w, r)
 }
@@ -164,3 +178,5 @@ func (s *Server) handleFilterByPriority(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(filteredUsers)
+}

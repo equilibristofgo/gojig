@@ -1,0 +1,74 @@
+= 10_sagas — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:broker.adoc[`pkg:broker`] | fresh | `6d7fc23a992b` | PASS (0 unknown symbols) | `2026-12-13 13:14:44`
+| xref:store.adoc[`pkg:store`] | fresh | `70a6a37fec12` | PASS (0 unknown symbols) | `2026-12-13 13:14:45`
+| xref:saga.adoc[`pkg:saga`] | fresh | `05665cda7485` | PASS (0 unknown symbols) | `2026-12-13 13:14:45`
+| xref:api.adoc[`pkg:api`] | fresh | `6dce37dbe85d` | PASS (0 unknown symbols) | `2026-12-13 13:14:54`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:broker` | `mcp-interview` | `host-llm` | 430 | 110 | 0.78s
+| `pkg:store` | `mcp-interview` | `host-llm` | 520 | 125 | 0.84s
+| `pkg:saga` | `mcp-interview` | `host-llm` | 580 | 150 | 0.91s
+| `pkg:api` | `mcp-interview` | `host-llm` | 490 | 120 | 0.82s
+| *Total* | — | — | *2020* | *505* | *3.35s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *68.7%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/api/http.go#L20[`http.go:20`,window=_blank] | `NewServer` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/api/http.go#L31[`http.go:31`,window=_blank] | `ServeHTTP` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/api/http.go#L35[`http.go:35`,window=_blank] | `handleStartOrder` | `50.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/api/http.go#L55[`http.go:55`,window=_blank] | `handleGetOrder` | `80.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L24[`mqtt.go:24`,window=_blank] | `NewMemoryMQTTBroker` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L31[`mqtt.go:31`,window=_blank] | `Subscribe` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L38[`mqtt.go:38`,window=_blank] | `Publish` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/broker/mqtt.go#L51[`mqtt.go:51`,window=_blank] | `PublishedTopics` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L31[`orchestrator.go:31`,window=_blank] | `NewOrderSagaOrchestrator` | `88.9%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L76[`orchestrator.go:76`,window=_blank] | `StartOrder` | `61.5%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/saga/orchestrator.go#L105[`orchestrator.go:105`,window=_blank] | `GetOrder` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L50[`saga_store.go:50`,window=_blank] | `NewMemorySagaStore` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L55[`saga_store.go:55`,window=_blank] | `Upsert` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L64[`saga_store.go:64`,window=_blank] | `Get` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L80[`saga_store.go:80`,window=_blank] | `NewSQLSagaStore` | `0.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L85[`saga_store.go:85`,window=_blank] | `Upsert` | `0.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/store/saga_store.go#L95[`saga_store.go:95`,window=_blank] | `Get` | `0.0%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: `.clef/contract_first.go`
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 31 across 4 package(s)
+* *AST traits detected*: 16
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

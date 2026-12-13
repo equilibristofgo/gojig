@@ -1,0 +1,33 @@
+= 02_http_api — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-errinvalidemail]]
+ErrInvalidEmail::
+_[var]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L15[`server.go:15`,window=_blank]) — ErrInvalidEmail is returned when Create receives a user with an empty email.
+
+[[term-errusernotfound]]
+ErrUserNotFound::
+_[var]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L13[`server.go:13`,window=_blank]) — ErrUserNotFound is returned when no user exists for the requested ID.
+
+[[term-memoryuserstore]]
+MemoryUserStore::
+_[struct]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L37[`server.go:37`,window=_blank]) — MemoryUserStore is an in-memory, RWMutex-synchronized implementation of UserStore.
+
+[[term-server]]
+Server::
+_[struct]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L102[`server.go:102`,window=_blank]) — Server exposes UserStore operations over a standard net/http ServeMux.
+
+[[term-user]]
+User::
+_[struct]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L19[`server.go:19`,window=_blank]) — User represents a user record exposed over the HTTP JSON API.
+
+[[term-userstore]]
+UserStore::
+_[interface]_ in xref:httpapi.adoc[`httpapi`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L29[`server.go:29`,window=_blank]) — UserStore defines the persistence contract used by Server.
+

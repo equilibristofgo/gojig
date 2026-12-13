@@ -47,10 +47,10 @@ type QwenCoderClient struct {
 
 func NewQwenCoderClient(endpoint, model string) *QwenCoderClient {
 	if endpoint == "" {
-		endpoint = "http://localhost:8000/v3/chat/completions"
+		endpoint = "http://localhost:8081/v1/chat/completions"
 	}
 	if model == "" {
-		model = "qwen2.5-coder:7b"
+		model = "qwen3.5:9b"
 	}
 	return &QwenCoderClient{
 		endpoint: endpoint,

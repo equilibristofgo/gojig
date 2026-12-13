@@ -1,0 +1,15 @@
+= Package `service`
+:gojig-slice: pkg:service
+:gojig-ast-hash: a9af43a31ff6
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Application facade (`ClinicService`, `NewClinicService`) orchestrating registration, check-in/billing (`CheckInAndBill`), history (`PetHistory`), and `VisitObserver` notifications.
+
+== Architecture & Layer Boundaries
+
+Orchestrates `domain`, `pricing`, and `repo` via interfaces (DIP + Facade + Observer) with zero HTTP or global logging dependencies.
+
+include::partial$service-facts.adoc[]

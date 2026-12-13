@@ -54,10 +54,10 @@ func CaptureTestSnapshot(ctx context.Context, session OneShotSession) (*RuntimeS
 	timeoutCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	// 1. Launch Delve headless
+	// 1. Launch Delve headless from TargetDir so standalone go.mod workspaces resolve cleanly
 	args := []string{
 		"test",
-		session.TargetDir,
+		".",
 		"--headless",
 		"--listen=127.0.0.1:0",
 		"--api-version=2",
@@ -69,6 +69,7 @@ func CaptureTestSnapshot(ctx context.Context, session OneShotSession) (*RuntimeS
 	}
 
 	cmd := exec.CommandContext(timeoutCtx, dlvPath, args...)
+	cmd.Dir = session.TargetDir
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("failed to pipe stdout: %w", err)

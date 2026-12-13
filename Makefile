@@ -1,4 +1,4 @@
-.PHONY: build test lint status up-qwen35-9b up-7b up-14b down
+.PHONY: build test lint status up-qwen35-9b up-7b up-14b down docs-build docs-serve
 
 MODELS_DIR ?= ./models
 LLAMA_PORT ?= 8081
@@ -46,3 +46,9 @@ up-14b:
 
 down:
 	docker compose --profile vulkan-qwen35-9b --profile vulkan-7b --profile vulkan-14b --profile ranger down
+
+docs-build:
+	./scripts/antora_preview.sh --build-only
+
+docs-serve:
+	./scripts/antora_preview.sh --port $${ANTORA_PORT:-8090}

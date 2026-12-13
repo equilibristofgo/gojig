@@ -6,4 +6,5 @@ custom/
 *.log
 .clef_human_prompt.md
 __pycache__/
+build/
 

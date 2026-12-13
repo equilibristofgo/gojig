@@ -1,0 +1,28 @@
+= Package `concurrency`
+:gojig-slice: pkg:concurrency
+:gojig-ast-hash: 97192b0faad0
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Demonstrates lock-free concurrent balance updates on `BankAccount` (`NewBankAccount`) using `sync/atomic` and batch worker execution via `BatchProcess`.
+
+== Concurrency & Caveats
+
+`BankAccount.Deposit` uses `atomic.AddInt32` and `BankAccount.Withdraw` uses a lock-free `atomic.CompareAndSwapInt32` loop to prevent negative balances under contention. `BatchProcess` spawns one goroutine per deposit and withdrawal coordinated with `sync.WaitGroup`. Caveat: `BankAccount.Balance` currently reads the `int32` field directly instead of via `atomic.LoadInt32`, so reading concurrently with writes would be a data race.
+
+== Usage & Verification Notes
+
+`TestBankAccountConcurrentOperations` exercises `NewBankAccount`, `BatchProcess`, and `Balance`, and `BenchmarkBankAccount` benchmarks `Deposit`/`Withdraw`. The insufficient-funds branch of `Withdraw` and an executable `Example*` test are not yet covered.
+
+== Usage Example
+
+[source,go]
+----
+acc := NewBankAccount("acc-1", 100)
+BatchProcess(acc, []int{50, 25}, []int{30})
+_ = acc.Balance()
+----
+
+include::partial$concurrency-facts.adoc[]

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "workspace_name": "08_pet_clinic",
+  "slices": {
+    "pkg:domain": {
+      "slice_id": "pkg:domain",
+      "package_name": "domain",
+      "rel_dir": "domain",
+      "ast_hash": "dc0d27d402a9",
+      "answer": {
+        "slice_id": "pkg:domain",
+        "ast_hash": "dc0d27d402a9",
+        "summary": "Pure domain layer defining `Owner`, `Pet`, and `Visit` entities with validated constructors (`NewOwner`, `NewPet`, `NewVisit`) and sentinel errors.",
+        "answers": {
+          "errors": "`ErrInvalidOwner`, `ErrInvalidPet`, and `ErrInvalidVisit` guard entity invariants at construction time; `ErrNotFound` signals missing lookups in repositories."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 460,
+          "output_tokens": 115,
+          "duration_ms": 840
+        },
+        "updated_at": "2026-12-13T10:52:54.763989513Z"
+      }
+    },
+    "pkg:pricing": {
+      "slice_id": "pkg:pricing",
+      "package_name": "pricing",
+      "rel_dir": "pricing",
+      "ast_hash": "19fc1bed0675",
+      "answer": {
+        "slice_id": "pkg:pricing",
+        "ast_hash": "19fc1bed0675",
+        "summary": "Composable Decorator + Strategy billing layer (`Treatment`, `BaseConsultation`, `Vaccination`, `LabWork`) paired with `BillingStrategy` (`StandardBilling`, `EmergencyBilling`, `VIPBilling`).",
+        "answers": {
+          "architecture": "Depends on `domain` and enforces GoF Decorator and Strategy patterns without kind-switches, verified by `.clef/gof_generic.go`."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 610,
+          "output_tokens": 140,
+          "duration_ms": 950
+        },
+        "updated_at": "2026-12-13T10:52:54.866857303Z"
+      }
+    },
+    "pkg:repo": {
+      "slice_id": "pkg:repo",
+      "package_name": "repo",
+      "rel_dir": "repo",
+      "ast_hash": "1ee32859c58a",
+      "answer": {
+        "slice_id": "pkg:repo",
+        "ast_hash": "1ee32859c58a",
+        "summary": "Thread-safe repository layer defining `ClinicRepository` and `MemoryClinicRepo` (`NewMemoryClinicRepo`) synchronized with `sync.RWMutex`.",
+        "answers": {
+          "architecture": "Depends solely on `domain` and translates missing records into `domain.ErrNotFound` behind `ClinicRepository`."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 530,
+          "output_tokens": 120,
+          "duration_ms": 890
+        },
+        "updated_at": "2026-12-13T10:52:54.968803542Z"
+      }
+    },
+    "pkg:service": {
+      "slice_id": "pkg:service",
+      "package_name": "service",
+      "rel_dir": "service",
+      "ast_hash": "a9af43a31ff6",
+      "answer": {
+        "slice_id": "pkg:service",
+        "ast_hash": "a9af43a31ff6",
+        "summary": "Application facade (`ClinicService`, `NewClinicService`) orchestrating registration, check-in/billing (`CheckInAndBill`), history (`PetHistory`), and `VisitObserver` notifications.",
+        "answers": {
+          "architecture": "Orchestrates `domain`, `pricing`, and `repo` via interfaces (DIP + Facade + Observer) with zero HTTP or global logging dependencies."
+        },
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 580,
+          "output_tokens": 135,
+          "duration_ms": 920
+        },
+        "updated_at": "2026-12-13T10:52:55.071390397Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+= Package `checkout`
+:gojig-slice: pkg:checkout
+:gojig-ast-hash: d8a13e05db1c
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Checkout facade (`Service`, `NewService`) coordinating `PlaceOrder` across `domain`, `discount`, `inventory`, `payment`, and `notify`.
+
+== Architecture & Layer Boundaries
+
+Root orchestrator depending on all five lower layers via interfaces: reserves stock, calculates decorated price + shipping, charges payment (releasing stock on failure), and publishes order notifications.
+
+include::partial$checkout-facts.adoc[]

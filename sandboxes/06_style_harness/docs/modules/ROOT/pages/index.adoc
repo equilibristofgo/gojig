@@ -1,0 +1,32 @@
+= 06_style_harness — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `06_style_harness` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 1 | 1 | 0 | 0
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:styleharness.adoc[`styleharness`] | `.` | fresh | `cd096d530157` | Notification service (`Service`, `NewService`) backed by a `Sender` interface, intentionally designed to test dynamic `golangci-lint` + `.clef/*.go` `ruleguard` walls.
+|===

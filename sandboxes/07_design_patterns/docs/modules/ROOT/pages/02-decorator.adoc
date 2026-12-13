@@ -1,0 +1,12 @@
+= Package `starbuzz`
+:gojig-slice: pkg:02_decorator
+:gojig-ast-hash: 88c3e5b05fad
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$02-decorator-facts.adoc[]

@@ -1,0 +1,8 @@
+* xref:index.adoc[Overview]
+* xref:domain.adoc[Package `domain` (domain)]
+* xref:pricing.adoc[Package `pricing` (pricing)]
+* xref:repo.adoc[Package `repo` (repo)]
+* xref:service.adoc[Package `service` (service)]
+* xref:glossary.adoc[Domain Glossary]
+* xref:rules.adoc[Architecture Rules (ADRs)]
+* xref:evidence.adoc[Verification & Evidence]

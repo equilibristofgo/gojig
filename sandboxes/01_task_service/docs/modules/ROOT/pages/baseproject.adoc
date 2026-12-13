@@ -1,0 +1,35 @@
+= Package `baseproject`
+:gojig-slice: pkg:baseproject
+:gojig-ast-hash: ec044e1af09e
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Provides an in-memory task management service (`TaskService`) backed by `MemoryTaskService`, initialized via `NewMemoryTaskService()`.
+
+== Contract & Implementation
+
+`TaskService` defines four operations (`CreateTask`, `GetTask`, `ListTasks`, `CompleteTask`) over `Task` items. `MemoryTaskService` stores tasks in an in-memory map with sequential IDs (`task-1`, `task-2`, ...) and no persistence across restarts.
+
+== Error Semantics
+
+`CreateTask` returns `ErrEmptyTitle` when the title is empty. `GetTask` and `CompleteTask` return `ErrTaskNotFound` when no task matches the given ID; callers should check them with `errors.Is`.
+
+== Concurrency & Caveats
+
+`MemoryTaskService` protects internal map reads and writes with `sync.RWMutex`. However, `CreateTask`, `GetTask`, and `ListTasks` return live `*Task` pointers stored in the internal map, so mutating a returned `Task` outside the service is not concurrency-safe. Additionally, `ListTasks` iterates over a Go `map`, so result ordering is non-deterministic.
+
+== Usage Example
+
+[source,go]
+----
+svc := NewMemoryTaskService()
+task, err := svc.CreateTask("Ship living docs")
+if err != nil {
+	panic(err)
+}
+_ = svc.CompleteTask(task.ID)
+----
+
+include::partial$baseproject-facts.adoc[]

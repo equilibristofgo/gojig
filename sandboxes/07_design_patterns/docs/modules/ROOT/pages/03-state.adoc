@@ -1,0 +1,12 @@
+= Package `gumball`
+:gojig-slice: pkg:03_state
+:gojig-ast-hash: cf07c02f8eaa
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$03-state-facts.adoc[]

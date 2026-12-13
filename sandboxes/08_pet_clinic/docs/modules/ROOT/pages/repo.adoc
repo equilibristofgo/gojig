@@ -1,0 +1,15 @@
+= Package `repo`
+:gojig-slice: pkg:repo
+:gojig-ast-hash: 1ee32859c58a
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Thread-safe repository layer defining `ClinicRepository` and `MemoryClinicRepo` (`NewMemoryClinicRepo`) synchronized with `sync.RWMutex`.
+
+== Architecture & Layer Boundaries
+
+Depends solely on `domain` and translates missing records into `domain.ErrNotFound` behind `ClinicRepository`.
+
+include::partial$repo-facts.adoc[]

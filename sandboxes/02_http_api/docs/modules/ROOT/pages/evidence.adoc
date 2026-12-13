@@ -1,0 +1,63 @@
+= 02_http_api — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:httpapi.adoc[`pkg:httpapi`] | fresh | `968df708d2b9` | PASS (0 unknown symbols) | `2026-12-13 10:15:08`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:httpapi` | `mcp-interview` | `host-llm` | 890 | 295 | 1.82s
+| *Total* | — | — | *890* | *295* | *1.82s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *97.2%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L43[`server.go:43`,window=_blank] | `NewMemoryUserStore` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L50[`server.go:50`,window=_blank] | `Create` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L67[`server.go:67`,window=_blank] | `Get` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L78[`server.go:78`,window=_blank] | `List` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L89[`server.go:89`,window=_blank] | `FilterByPriority` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L108[`server.go:108`,window=_blank] | `NewServer` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L117[`server.go:117`,window=_blank] | `routes` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L125[`server.go:125`,window=_blank] | `ServeHTTP` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L129[`server.go:129`,window=_blank] | `handleListUsers` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L135[`server.go:135`,window=_blank] | `handleCreateUser` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L156[`server.go:156`,window=_blank] | `handleGetUser` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/02_http_api/server.go#L167[`server.go:167`,window=_blank] | `handleFilterByPriority` | `80.0%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: none
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 13 across 1 package(s)
+* *AST traits detected*: 9
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

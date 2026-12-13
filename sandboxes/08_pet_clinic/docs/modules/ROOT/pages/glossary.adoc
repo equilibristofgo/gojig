@@ -1,0 +1,69 @@
+= 08_pet_clinic — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-baseconsultation]]
+BaseConsultation::
+_[struct]_ in xref:pricing.adoc[`pricing`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/pricing/pricing.go#L17[`pricing.go:17`,window=_blank]) — BaseConsultation is the starting consultation before add-on treatments.
+
+[[term-clinicrepository]]
+ClinicRepository::
+_[interface]_ in xref:repo.adoc[`repo`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/repo/memory.go#L11[`memory.go:11`,window=_blank]) — ClinicRepository defines persistence ports for the Pet Clinic.
+
+[[term-clinicservice]]
+ClinicService::
+_[struct]_ in xref:service.adoc[`service`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/service/clinic.go#L15[`clinic.go:15`,window=_blank]) — ClinicService orchestrates owners, pets, visits, billing, and notifications.
+
+[[term-errinvalidowner]]
+ErrInvalidOwner::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L9[`models.go:9`,window=_blank]) — `var ErrInvalidOwner = errors.New("invalid owner")`
+
+[[term-errinvalidpet]]
+ErrInvalidPet::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L10[`models.go:10`,window=_blank]) — `var ErrInvalidPet = errors.New("invalid pet")`
+
+[[term-errinvalidvisit]]
+ErrInvalidVisit::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L11[`models.go:11`,window=_blank]) — `var ErrInvalidVisit = errors.New("invalid visit")`
+
+[[term-errnotfound]]
+ErrNotFound::
+_[var]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L12[`models.go:12`,window=_blank]) — `var ErrNotFound = errors.New("not found")`
+
+[[term-labwork]]
+LabWork::
+_[struct]_ in xref:pricing.adoc[`pricing`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/pricing/pricing.go#L55[`pricing.go:55`,window=_blank]) — LabWork decorator that adds a lab work description and cost.
+
+[[term-memoryclinicrepo]]
+MemoryClinicRepo::
+_[struct]_ in xref:repo.adoc[`repo`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/repo/memory.go#L21[`memory.go:21`,window=_blank]) — MemoryClinicRepo is a thread-safe in-memory implementation of ClinicRepository.
+
+[[term-owner]]
+Owner::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L16[`models.go:16`,window=_blank]) — Owner represents a pet owner registered at the clinic.
+
+[[term-pet]]
+Pet::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L23[`models.go:23`,window=_blank]) — Pet represents a patient animal belonging to an Owner.
+
+[[term-treatment]]
+Treatment::
+_[interface]_ in xref:pricing.adoc[`pricing`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/pricing/pricing.go#L10[`pricing.go:10`,window=_blank]) — Treatment represents a billable veterinary service (Decorator + Strategy).
+
+[[term-vaccination]]
+Vaccination::
+_[struct]_ in xref:pricing.adoc[`pricing`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/pricing/pricing.go#L36[`pricing.go:36`,window=_blank]) — Vaccination decorator that adds a vaccination description and cost.
+
+[[term-visit]]
+Visit::
+_[struct]_ in xref:domain.adoc[`domain`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/domain/models.go#L31[`models.go:31`,window=_blank]) — Visit represents a scheduled or completed clinic appointment.
+
+[[term-visitobserver]]
+VisitObserver::
+_[interface]_ in xref:service.adoc[`service`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/08_pet_clinic/service/clinic.go#L10[`clinic.go:10`,window=_blank]) — VisitObserver receives notifications whenever a visit is completed.
+

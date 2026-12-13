@@ -1,0 +1,225 @@
+= 07_design_patterns — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-amplifier]]
+Amplifier::
+_[struct]_ in xref:10-facade.adoc[`hometheater`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/10_facade/theater.go#L4[`theater.go:4`,window=_blank]) — Amplifier controls audio output.
+
+[[term-authreportproxy]]
+AuthReportProxy::
+_[struct]_ in xref:11-proxy.adoc[`reportproxy`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/11_proxy/proxy.go#L24[`proxy.go:24`,window=_blank]) — AuthReportProxy wraps a ReportFetcher and provides caching and authorization.
+
+[[term-beverage]]
+Beverage::
+_[interface]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L4[`coffee.go:4`,window=_blank]) — Beverage is an interface representing a beverage with a description and cost.
+
+[[term-beveragesteps]]
+BeverageSteps::
+_[interface]_ in xref:09-template-method.adoc[`beverage`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/09_template_method/beverage.go#L4[`beverage.go:4`,window=_blank]) — BeverageSteps defines the steps required for preparing a beverage.
+
+[[term-chicagopizzafactory]]
+ChicagoPizzaFactory::
+_[struct]_ in xref:07-factory.adoc[`pizzastore`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/07_factory/pizza.go#L34[`pizza.go:34`,window=_blank]) — ChicagoPizzaFactory implements PizzaFactory for Chicago style pizzas.
+
+[[term-chocolateboiler]]
+ChocolateBoiler::
+_[struct]_ in xref:05-singleton.adoc[`boiler`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/05_singleton/boiler.go#L8[`boiler.go:8`,window=_blank]) — ChocolateBoiler controls the chocolate boiling vat.
+
+[[term-coffee]]
+Coffee::
+_[struct]_ in xref:09-template-method.adoc[`beverage`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/09_template_method/beverage.go#L20[`beverage.go:20`,window=_blank]) — Coffee represents a coffee beverage.
+
+[[term-command]]
+Command::
+_[interface]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L4[`remote.go:4`,window=_blank]) — Command interface defines the execute and undo operations.
+
+[[term-concretesubscriber]]
+ConcreteSubscriber::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L67[`anti_patterns.go:67`,window=_blank]) — `type ConcreteSubscriber struct`
+
+[[term-config]]
+Config::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L56[`anti_patterns.go:56`,window=_blank]) — `type Config struct`
+
+[[term-currentdisplay]]
+CurrentDisplay::
+_[struct]_ in xref:04-observer.adoc[`weather`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/04_observer/weather.go#L42[`weather.go:42`,window=_blank]) — CurrentDisplay displays the current temperature and humidity.
+
+[[term-duck]]
+Duck::
+_[struct]_ in xref:01-strategy.adoc[`simuduck`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/01_strategy/duck.go#L12[`duck.go:12`,window=_blank]) — Duck represents a duck in the SimUDuck pond simulator.
+
+[[term-espresso]]
+Espresso::
+_[struct]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L10[`coffee.go:10`,window=_blank]) — Espresso implements the Beverage interface for an espresso drink.
+
+[[term-fan]]
+Fan::
+_[struct]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L30[`remote.go:30`,window=_blank]) — Fan represents a fan device.
+
+[[term-fanoncommand]]
+FanOnCommand::
+_[struct]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L35[`remote.go:35`,window=_blank]) — FanOnCommand implements the Command interface for turning a fan on.
+
+[[term-gumballmachine]]
+GumballMachine::
+_[struct]_ in xref:03-state.adoc[`gumball`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/03_state/gumball.go#L81[`gumball.go:81`,window=_blank]) — GumballMachine represents a gumball vending machine.
+
+[[term-hasquarterstate]]
+HasQuarterState::
+_[struct]_ in xref:03-state.adoc[`gumball`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/03_state/gumball.go#L32[`gumball.go:32`,window=_blank]) — HasQuarterState represents the state when a quarter is inserted.
+
+[[term-hometheaterfacade]]
+HomeTheaterFacade::
+_[struct]_ in xref:10-facade.adoc[`hometheater`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/10_facade/theater.go#L22[`theater.go:22`,window=_blank]) — HomeTheaterFacade provides a simplified interface to control the home theater system.
+
+[[term-houseblend]]
+HouseBlend::
+_[struct]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L25[`coffee.go:25`,window=_blank]) — HouseBlend implements the Beverage interface for a house blend drink.
+
+[[term-light]]
+Light::
+_[struct]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L10[`remote.go:10`,window=_blank]) — Light represents a light device.
+
+[[term-lightoncommand]]
+LightOnCommand::
+_[struct]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L15[`remote.go:15`,window=_blank]) — LightOnCommand implements the Command interface for turning a light on.
+
+[[term-mallardduck]]
+MallardDuck::
+_[struct]_ in xref:08-adapter.adoc[`duckadapter`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/08_adapter/adapter.go#L20[`adapter.go:20`,window=_blank]) — MallardDuck implements Duck.
+
+[[term-maxtempdisplay]]
+MaxTempDisplay::
+_[struct]_ in xref:04-observer.adoc[`weather`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/04_observer/weather.go#L55[`weather.go:55`,window=_blank]) — MaxTempDisplay displays the maximum temperature recorded and the number of records.
+
+[[term-menu]]
+Menu::
+_[struct]_ in xref:12-composite.adoc[`menutree`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/12_composite/menu.go#L17[`menu.go:17`,window=_blank]) — Menu represents a composite node that can contain other MenuComponents.
+
+[[term-menucomponent]]
+MenuComponent::
+_[interface]_ in xref:12-composite.adoc[`menutree`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/12_composite/menu.go#L10[`menu.go:10`,window=_blank]) — MenuComponent defines the interface for components in the composite pattern.
+
+[[term-menuitem]]
+MenuItem::
+_[struct]_ in xref:12-composite.adoc[`menutree`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/12_composite/menu.go#L4[`menu.go:4`,window=_blank]) — MenuItem is a leaf dish with a name and price in cents.
+
+[[term-milk]]
+Milk::
+_[struct]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L40[`coffee.go:40`,window=_blank]) — Milk is a decorator that adds milk to a beverage.
+
+[[term-mocha]]
+Mocha::
+_[struct]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L57[`coffee.go:57`,window=_blank]) — Mocha is a decorator that adds mocha to a beverage.
+
+[[term-naiveduck]]
+NaiveDuck::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L5[`anti_patterns.go:5`,window=_blank]) — `type NaiveDuck struct`
+
+[[term-naivemachine]]
+NaiveMachine::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L22[`anti_patterns.go:22`,window=_blank]) — `type NaiveMachine struct`
+
+[[term-naiveorder]]
+NaiveOrder::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L39[`anti_patterns.go:39`,window=_blank]) — `type NaiveOrder struct`
+
+[[term-naivepublisher]]
+NaivePublisher::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/anti_patterns.go#L71[`anti_patterns.go:71`,window=_blank]) — `type NaivePublisher struct`
+
+[[term-noquarterstate]]
+NoQuarterState::
+_[struct]_ in xref:03-state.adoc[`gumball`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/03_state/gumball.go#L12[`gumball.go:12`,window=_blank]) — NoQuarterState represents the state when no quarter is inserted.
+
+[[term-nypizzafactory]]
+NYPizzaFactory::
+_[struct]_ in xref:07-factory.adoc[`pizzastore`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/07_factory/pizza.go#L20[`pizza.go:20`,window=_blank]) — NYPizzaFactory implements PizzaFactory for New York style pizzas.
+
+[[term-observer]]
+Observer::
+_[interface]_ in xref:04-observer.adoc[`weather`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/04_observer/weather.go#L6[`weather.go:6`,window=_blank]) — Observer interface defines the Update method that observers must implement.
+
+[[term-pizza]]
+Pizza::
+_[struct]_ in xref:07-factory.adoc[`pizzastore`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/07_factory/pizza.go#L8[`pizza.go:8`,window=_blank]) — Pizza represents a prepared pizza.
+
+[[term-pizzafactory]]
+PizzaFactory::
+_[interface]_ in xref:07-factory.adoc[`pizzastore`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/07_factory/pizza.go#L15[`pizza.go:15`,window=_blank]) — PizzaFactory is an interface for creating pizzas.
+
+[[term-pizzastore]]
+PizzaStore::
+_[struct]_ in xref:07-factory.adoc[`pizzastore`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/07_factory/pizza.go#L46[`pizza.go:46`,window=_blank]) — PizzaStore represents a store that can order pizzas.
+
+[[term-projector]]
+Projector::
+_[struct]_ in xref:10-facade.adoc[`hometheater`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/10_facade/theater.go#L10[`theater.go:10`,window=_blank]) — Projector controls video projection.
+
+[[term-realreportservice]]
+RealReportService::
+_[struct]_ in xref:11-proxy.adoc[`reportproxy`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/11_proxy/proxy.go#L13[`proxy.go:13`,window=_blank]) — RealReportService implements the ReportFetcher interface.
+
+[[term-remotecontrol]]
+RemoteControl::
+_[struct]_ in xref:06-command.adoc[`remote`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/06_command/remote.go#L50[`remote.go:50`,window=_blank]) — RemoteControl manages a set of commands.
+
+[[term-reportfetcher]]
+ReportFetcher::
+_[interface]_ in xref:11-proxy.adoc[`reportproxy`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/11_proxy/proxy.go#L8[`proxy.go:8`,window=_blank]) — ReportFetcher defines the interface for fetching reports.
+
+[[term-simpletoggle]]
+SimpleToggle::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/valid_cases.go#L10[`valid_cases.go:10`,window=_blank]) — `type SimpleToggle struct`
+
+[[term-soldoutstate]]
+SoldOutState::
+_[struct]_ in xref:03-state.adoc[`gumball`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/03_state/gumball.go#L62[`gumball.go:62`,window=_blank]) — SoldOutState represents the state when the machine is sold out.
+
+[[term-spec]]
+Spec::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/factory.go#L4[`factory.go:4`,window=_blank]) — En un factory.go, hacer switch sobre cfg.Type con >=3 ramas SÍ es válido -> 0 falsos positivos.
+
+[[term-state]]
+State::
+_[interface]_ in xref:03-state.adoc[`gumball`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/03_state/gumball.go#L4[`gumball.go:4`,window=_blank]) — State interface defines methods that all states must implement.
+
+[[term-tea]]
+Tea::
+_[struct]_ in xref:09-template-method.adoc[`beverage`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/09_template_method/beverage.go#L40[`beverage.go:40`,window=_blank]) — Tea represents a tea beverage.
+
+[[term-theaterlights]]
+TheaterLights::
+_[struct]_ in xref:10-facade.adoc[`hometheater`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/10_facade/theater.go#L16[`theater.go:16`,window=_blank]) — TheaterLights controls room lighting.
+
+[[term-token]]
+Token::
+_[struct]_ in xref:generic-rules.adoc[`gofgeneric`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/generic_rules/parser.go#L4[`parser.go:4`,window=_blank]) — En un parser.go, hacer switch sobre tok.Kind con >=3 ramas SÍ es válido -> 0 falsos positivos.
+
+[[term-turkey]]
+Turkey::
+_[interface]_ in xref:08-adapter.adoc[`duckadapter`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/08_adapter/adapter.go#L14[`adapter.go:14`,window=_blank]) — Turkey is an incompatible adaptee interface.
+
+[[term-turkeyadapter]]
+TurkeyAdapter::
+_[struct]_ in xref:08-adapter.adoc[`duckadapter`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/08_adapter/adapter.go#L32[`adapter.go:32`,window=_blank]) — TurkeyAdapter wraps a Turkey and implements Duck.
+
+[[term-weatherstation]]
+WeatherStation::
+_[struct]_ in xref:04-observer.adoc[`weather`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/04_observer/weather.go#L11[`weather.go:11`,window=_blank]) — WeatherStation stores the latest temperature and humidity readings and manages observers.
+
+[[term-whip]]
+Whip::
+_[struct]_ in xref:02-decorator.adoc[`starbuzz`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/02_decorator/coffee.go#L74[`coffee.go:74`,window=_blank]) — Whip is a decorator that adds whip to a beverage.
+
+[[term-wildturkey]]
+WildTurkey::
+_[struct]_ in xref:08-adapter.adoc[`duckadapter`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/07_design_patterns/08_adapter/adapter.go#L26[`adapter.go:26`,window=_blank]) — WildTurkey implements Turkey.
+

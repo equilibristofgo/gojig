@@ -1,0 +1,58 @@
+= 07_design_patterns — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:01-strategy.adoc[`pkg:01_strategy`] | missing | `3a0e582135fa` | Pending interview | `—`
+| xref:02-decorator.adoc[`pkg:02_decorator`] | missing | `88c3e5b05fad` | Pending interview | `—`
+| xref:03-state.adoc[`pkg:03_state`] | missing | `cf07c02f8eaa` | Pending interview | `—`
+| xref:04-observer.adoc[`pkg:04_observer`] | missing | `84e4b2aa7e23` | Pending interview | `—`
+| xref:05-singleton.adoc[`pkg:05_singleton`] | missing | `ef9c889687d0` | Pending interview | `—`
+| xref:06-command.adoc[`pkg:06_command`] | missing | `8a2a1a491611` | Pending interview | `—`
+| xref:07-factory.adoc[`pkg:07_factory`] | missing | `b6f5ee290f0a` | Pending interview | `—`
+| xref:08-adapter.adoc[`pkg:08_adapter`] | missing | `a3df2abff768` | Pending interview | `—`
+| xref:09-template-method.adoc[`pkg:09_template_method`] | missing | `e7dfc0c338a6` | Pending interview | `—`
+| xref:10-facade.adoc[`pkg:10_facade`] | missing | `ce3691027fdf` | Pending interview | `—`
+| xref:11-proxy.adoc[`pkg:11_proxy`] | missing | `2f2918b3e7ec` | Pending interview | `—`
+| xref:12-composite.adoc[`pkg:12_composite`] | missing | `df97ca113937` | Pending interview | `—`
+| xref:generic-rules.adoc[`pkg:generic_rules`] | missing | `e4578522e78d` | Pending interview | `—`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| *Total* | — | — | *0* | *0* | *—*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+[NOTE]
+====
+Live `go test -cover` unavailable in this workspace (go test -cover failed: go: warning: "./..." matched no packages). Falling back to static AST test-gap signals listed in each package's `partials/*-facts.adoc`.
+====
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: none
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 171 across 13 package(s)
+* *AST traits detected*: 46
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

@@ -20,7 +20,7 @@ func TestCaptureTestSnapshotLive(t *testing.T) {
 		TargetDir: targetDir,
 		TestName:  "TestCreateTaskEmptyTitle",
 		File:      "service.go",
-		Line:      36, // if title == ""
+		Line:      42, // if title == ""
 	}
 
 	snapshot, err := CaptureTestSnapshot(ctx, session)

@@ -1,0 +1,20 @@
+= 06_style_harness — Architecture Rules (Executable ADRs)
+:gojig-generated: true
+:toc:
+
+Every `ruleguard` rule under `.clef/*.go` is an **executable Architecture Decision Record (ADR)**: enforced at **0 LLM tokens** in Phase 3 until violated.
+
+[cols="2,2,4,4", options="header"]
+|===
+| Rule | Source | Rationale (Doc Comment) | Prescriptive Diagnostic (`Report`)
+
+| `domainNoInfra` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/arch_hexagonal.go#L8[`.clef/arch_hexagonal.go:8`,window=_blank] | domainNoInfra mantiene la capa de dominio pura, sin dependencias de infraestructura. | arquitectura hexagonal: domain/ no debe importar infraestructura ($pkg)
+| `serviceNoHTTP` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/arch_hexagonal.go#L15[`.clef/arch_hexagonal.go:15`,window=_blank] | serviceNoHTTP evita que la capa de aplicación/casos de uso dependa de tipos HTTP. | arquitectura hexagonal: service/ no debe acoplarse a tipos HTTP; usa DTOs
+| `handlerNoDirectSQL` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/arch_hexagonal.go#L22[`.clef/arch_hexagonal.go:22`,window=_blank] | handlerNoDirectSQL evita que los adaptadores HTTP accedan directamente a SQL saltándose service/. | arquitectura 3 capas: handler/ no debe usar SQL directamente; delega en service/
+| `serviceNoGlobalLog` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/arch_hexagonal.go#L29[`.clef/arch_hexagonal.go:29`,window=_blank] | serviceNoGlobalLog prohíbe logging global en service/ para favorecer un logger inyectado. | arquitectura hexagonal: evita logging global en service/; inyecta un logger estructurado
+| `repoNoRawSQLErr` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/arch_hexagonal.go#L36[`.clef/arch_hexagonal.go:36`,window=_blank] | repoNoRawSQLErr recuerda traducir sql.ErrNoRows a un error de dominio en repo/. | arquitectura hexagonal: traduce sql.ErrNoRows a un error de dominio en repo/
+| `noUntrackedGoroutine` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/concurrency.go#L8[`.clef/concurrency.go:8`,window=_blank] | noUntrackedGoroutine avisa cuando se lanza una goroutine anónima sin usar context ni WaitGroup. | concurrencia: goroutine sin referencia a context ni WaitGroup; asegúrate de controlar su ciclo de vida
+| `noDefaultHTTPClient` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/resilience.go#L8[`.clef/resilience.go:8`,window=_blank] | noDefaultHTTPClient prohíbe http.Get/http.Post directos sin Timeout explícito. | resiliencia: no uses http.DefaultClient; crea un *http.Client con Timeout explícito
+| `noPanicInBusinessLogic` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/resilience.go#L14[`.clef/resilience.go:14`,window=_blank] | noPanicInBusinessLogic prohíbe panic() fuera de main.go o tests. | resiliencia: evita panic() en lógica de negocio; devuelve un error explícito
+| `noDirectTimeNow` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/06_style_harness/.clef/rules.go#L9[`.clef/rules.go:9`,window=_blank] | noDirectTimeNow prohíbe llamar a time.Now() directamente en servicios. En su lugar, inyecta una interfaz Clock para mantener el código determinista y testeable. | no uses time.Now() directo; inyecta un Clock para mantener el código testeable
+|===

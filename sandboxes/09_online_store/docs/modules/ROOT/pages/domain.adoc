@@ -1,0 +1,11 @@
+= Package `domain`
+:gojig-slice: pkg:domain
+:gojig-ast-hash: 93a75b346d7a
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Pure domain entities (`Product`, `Order`) with validated factories (`NewProduct`, `NewOrder`) and sentinel errors (`ErrInvalidProduct`, `ErrInvalidOrder`, `ErrOutOfStock`, `ErrPaymentFailed`).
+
+include::partial$domain-facts.adoc[]

@@ -1,0 +1,61 @@
+= 04_clean_arch — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:domain.adoc[`pkg:domain`] | fresh | `12bdb7a073f8` | PASS (0 unknown symbols) | `2026-12-13 10:19:58`
+| xref:repo.adoc[`pkg:repo`] | fresh | `900d28b111d5` | PASS (0 unknown symbols) | `2026-12-13 10:20:17`
+| xref:service.adoc[`pkg:service`] | fresh | `fd2ed14e29d9` | PASS (0 unknown symbols) | `2026-12-13 10:20:27`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:domain` | `mcp-interview` | `host-llm` | 480 | 145 | 0.98s
+| `pkg:repo` | `mcp-interview` | `host-llm` | 590 | 175 | 1.18s
+| `pkg:service` | `mcp-interview` | `host-llm` | 520 | 165 | 1.09s
+| *Total* | — | — | *1590* | *485* | *3.25s*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+* *Command*: `go test -coverpkg=./... -coverprofile=... ./... && go tool cover -func=...`
+* *Total statement coverage*: *76.9%*
+
+[cols="3,3,1", options="header"]
+|===
+| Location | Function | Coverage
+
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/domain/product.go#L27[`product.go:27`,window=_blank] | `FindByID` | `0.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/repo/memory_repo.go#L19[`memory_repo.go:19`,window=_blank] | `NewMemoryProductRepo` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/repo/memory_repo.go#L25[`memory_repo.go:25`,window=_blank] | `Save` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/repo/memory_repo.go#L32[`memory_repo.go:32`,window=_blank] | `FindByID` | `83.3%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/service/order_service.go#L15[`order_service.go:15`,window=_blank] | `NewOrderService` | `100.0%`
+| https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/04_clean_arch/service/order_service.go#L22[`order_service.go:22`,window=_blank] | `PlaceOrder` | `81.8%`
+|===
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: none
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 14 across 3 package(s)
+* *AST traits detected*: 12
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

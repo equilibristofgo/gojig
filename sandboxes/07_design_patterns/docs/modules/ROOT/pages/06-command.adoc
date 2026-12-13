@@ -1,0 +1,12 @@
+= Package `remote`
+:gojig-slice: pkg:06_command
+:gojig-ast-hash: 8a2a1a491611
+:gojig-status: missing
+:toc:
+
+[NOTE]
+====
+This package has not been interviewed yet. Run `go_doc_next_slice` (MCP) or `gojig -doc-next` (CLI) to generate verified narrative documentation.
+====
+
+include::partial$06-command-facts.adoc[]

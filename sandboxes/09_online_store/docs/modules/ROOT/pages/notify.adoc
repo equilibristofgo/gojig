@@ -1,0 +1,15 @@
+= Package `notify`
+:gojig-slice: pkg:notify
+:gojig-ast-hash: 4c77c34aa1db
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+Observer notification bus (`OrderObserver`, `Dispatcher`) with concrete subscribers `EmailNotifier` and `AuditLogNotifier`.
+
+== Architecture & Layer Boundaries
+
+Depends on `domain` to broadcast `domain.Order` events without hardcoding concrete subscribers.
+
+include::partial$notify-facts.adoc[]

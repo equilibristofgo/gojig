@@ -1,0 +1,13 @@
+= 03_concurrency — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-bankaccount]]
+BankAccount::
+_[struct]_ in xref:concurrency.adoc[`concurrency`] (https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/03_concurrency/account.go#L9[`account.go:9`,window=_blank]) — BankAccount manages balance with concurrent deposit and withdrawal operations
+

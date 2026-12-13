@@ -1,0 +1,11 @@
+= Package `broker`
+:gojig-slice: pkg:broker
+:gojig-ast-hash: 6d7fc23a992b
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+MQTT publish/subscribe abstraction (`MQTTBroker`, `MessageHandler`) with a deterministic thread-safe `MemoryMQTTBroker` (`NewMemoryMQTTBroker`) for microservice event choreography.
+
+include::partial$broker-facts.adoc[]

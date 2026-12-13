@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "gojig": {
+      "args": [
+        "-serve-mcp",
+        "-workspace",
+        "/home/jose/workspace/equilibristofgo/gojig/sandboxes/10_sagas"
+      ],
+      "command": "/home/jose/workspace/equilibristofgo/gojig/bin/gojig"
+    }
+  }
+}

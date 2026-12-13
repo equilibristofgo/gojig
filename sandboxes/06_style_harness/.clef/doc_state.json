@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "workspace_name": "06_style_harness",
+  "slices": {
+    "pkg:styleharness": {
+      "slice_id": "pkg:styleharness",
+      "package_name": "styleharness",
+      "rel_dir": ".",
+      "ast_hash": "cd096d530157",
+      "answer": {
+        "slice_id": "pkg:styleharness",
+        "ast_hash": "cd096d530157",
+        "summary": "Notification service (`Service`, `NewService`) backed by a `Sender` interface, intentionally designed to test dynamic `golangci-lint` + `.clef/*.go` `ruleguard` walls.",
+        "answers": {
+          "errors": "`ErrEmptyRecipient` is returned when `Notify` receives an empty recipient string; `NotifyWithRetry` wraps the last `Sender` failure with `%w` after exhausting retries.",
+          "usage_and_gaps": "`Notify` is covered by tests while `Service.NotifyWithRetry` and `Example*` tests are uncovered. Active `.clef/*.go` rules enforce hexagonal boundaries, resilience, concurrency, and banning direct `time.Now()` calls."
+        },
+        "usage_example": "svc := NewService(mySender)\n_, _ = svc.Notify(\"alice@example.com\", \"hello\")",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 520,
+          "output_tokens": 150,
+          "duration_ms": 960
+        },
+        "updated_at": "2026-12-13T10:52:38.555577429Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+= 10_sagas — Architecture Rules (Executable ADRs)
+:gojig-generated: true
+:toc:
+
+Every `ruleguard` rule under `.clef/*.go` is an **executable Architecture Decision Record (ADR)**: enforced at **0 LLM tokens** in Phase 3 until violated.
+
+[cols="2,2,4,4", options="header"]
+|===
+| Rule | Source | Rationale (Doc Comment) | Prescriptive Diagnostic (`Report`)
+
+| `openapiFirstRoutes` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/.clef/contract_first.go#L8[`.clef/contract_first.go:8`,window=_blank] | openapiFirstRoutes forces HTTP endpoints to be declared in openapi.yaml and generated via oapi-codegen/ogen. | contract-first API: declare route $pattern in openapi.yaml and run go_generate_contracts instead of wiring HandleFunc manually
+| `sqlcFirstQueries` | https://github.com/equilibristofgo/gojig/blob/feat/07-post/sandboxes/10_sagas/.clef/contract_first.go#L15[`.clef/contract_first.go:15`,window=_blank] | sqlcFirstQueries forces SQL queries to be defined in queries.sql and generated via sqlc. | contract-first SQL: add a named query in queries.sql and run sqlc generate (go_generate_contracts) instead of raw database/sql calls
+|===

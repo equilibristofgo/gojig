@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "workspace_name": "02_http_api",
+  "slices": {
+    "pkg:httpapi": {
+      "slice_id": "pkg:httpapi",
+      "package_name": "httpapi",
+      "rel_dir": ".",
+      "ast_hash": "968df708d2b9",
+      "answer": {
+        "slice_id": "pkg:httpapi",
+        "ast_hash": "968df708d2b9",
+        "summary": "Implements an in-memory JSON HTTP API for managing `User` records via `Server` (`NewServer`) backed by a `UserStore` (`NewMemoryUserStore`).",
+        "answers": {
+          "concurrency_caveats": "`MemoryUserStore` guards map access with `sync.RWMutex`. `Get`, `List`, and `FilterByPriority` return live `*User` pointers from the internal map (mutating them externally is not concurrency-safe), and `List`/`FilterByPriority` iterate over a Go `map` with non-deterministic order.",
+          "contract": "`UserStore` defines `Create`, `Get`, `List`, and `FilterByPriority` over `User`. `MemoryUserStore` stores users in an in-memory map and validates non-empty `Email`, `Age \u003e= 18`, and `Priority` (`low`, `medium`, or `high`).",
+          "errors": "`MemoryUserStore.Create` returns `ErrInvalidEmail` when `Email` is empty (plus inline errors for age under 18 or invalid priority). `MemoryUserStore.Get` returns `ErrUserNotFound` when no user exists for the requested ID.",
+          "http_api": "`Server` implements `http.Handler` (`ServeHTTP`) with four JSON routes:\n\n* `GET /users` (`handleListUsers`): returns `200 OK` with a JSON array of `User`.\n* `POST /users` (`handleCreateUser`): decodes a JSON `User` (defaulting `ID` to `usr-1`), validates via `Create`, and returns `http.StatusCreated` (201) or `http.StatusBadRequest` (400) on malformed JSON or validation failure.\n* `GET /users/{id}` (`handleGetUser`): looks up the user by path suffix and returns `200 OK` JSON or `http.StatusNotFound` (404) if missing.\n* `GET /users/priority/?priority=...` (`handleFilterByPriority`): requires the `priority` query parameter (`http.StatusBadRequest` if missing), returns `200 OK` JSON array of matching users, or `http.StatusInternalServerError` (500) on store error."
+        },
+        "usage_example": "store := NewMemoryUserStore()\nsrv := NewServer(store)\n_ = http.ListenAndServe(\":8080\", srv)",
+        "telemetry": {
+          "mode": "mcp-interview",
+          "model": "host-llm",
+          "prompt_tokens": 890,
+          "output_tokens": 295,
+          "duration_ms": 1820
+        },
+        "updated_at": "2026-12-13T10:15:08.69543087Z"
+      }
+    }
+  }
+}
