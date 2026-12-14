@@ -114,3 +114,8 @@ This document tracks implemented capabilities, design principles, and the priori
   1. `golangci-lint`: standard Go hygiene and idioms (`errorlint`, `revive`, `bodyclose`).
   2. `ruleguard` (`.clef/*.go`): dynamic, zero-recompile structural and type-aware architectural rules.
   3. `go/analysis` + `go/ssa` + `go test -race` + `Delve` + `gremlins`: deep semantic, concurrency, runtime, and mutation verification.
+
+## Future: Automated `sqlc` Migration Mode (`-sqlc-migrate` / `go_sqlc_migrate`)
+- [ ] **2-phase SLM-assisted `sqlc` migration pipeline** (learned from pilot on `vericool/registry-server/handlers_calibration.go` with Qwen 3.5 9B):
+  - **Phase 1 (SQL extraction + `sqlc generate`)**: Qwen 3.5 9B reliably extracts queries into `queries/<mod>.sql` and self-heals `sqlc generate` errors in 1-2 attempts (~17s with KV cache).
+  - **Phase 2 (Go refactoring)**: Requires (a) explicit call-pattern few-shot (`q := dbgen.New(db)` + `r.Context()`), (b) LSP/AST resolution of external DTO types referenced in the target file (e.g. `api.*` struct field types `float32` vs `float64`, `int` vs `int32`), (c) `thinking` mode enabled + surgical `SEARCH/REPLACE` hunks (instead of full-file rewrite) with multi-turn `assistant`/`user` compiler diagnostics to avoid deterministic 9B retry loops.
