@@ -9,9 +9,50 @@
 #   make down
 
 services:
+  llama-sycl-qwen35-9b:
+    image: ghcr.io/ggml-org/llama.cpp:server-intel
+    container_name: gojig-qwen35-9b
+    profiles: ["sycl-qwen35-9b"]
+    restart: unless-stopped
+    ports:
+      - "${LLAMA_PORT:-8081}:8081"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+      - "sycl_cache:/sycl-cache"
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-992}"
+      - "${VIDEO_GID:-44}"
+    environment:
+      - ZES_ENABLE_SYSMAN=1
+      - NEO_CACHE_PERSISTENT=1
+      - NEO_CACHE_DIR=/sycl-cache
+    command: >
+      -m /models/${LLAMA_QWEN35_9B_MODEL:-Qwen3.5-9B-Q4_K_M.gguf}
+      --alias qwen3.5:9b
+      --host 0.0.0.0
+      --port 8081
+      --jinja
+      --reasoning-budget 0
+      -fa on
+      -ctk ${LLAMA_CTK:-f16}
+      -ctv ${LLAMA_CTV:-f16}
+      -b ${LLAMA_BATCH:-2048}
+      -ub ${LLAMA_UBATCH:-1024}
+      -np ${LLAMA_PARALLEL:-1}
+      -c ${LLAMA_CTX:-65536}
+      -ngl ${LLAMA_QWEN35_9B_NGL:-99}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
   llama-vulkan-qwen35-9b:
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan
-    container_name: gojig-qwen35-9b
+    container_name: gojig-qwen35-9b-vulkan
     profiles: ["vulkan-qwen35-9b"]
     restart: unless-stopped
     ports:
@@ -108,3 +149,6 @@ services:
       --port 8082
       -c 4096
       -ngl 0
+
+volumes:
+  sycl_cache:
