@@ -38,18 +38,22 @@ func ParseRaceReport(output string) *RaceReportDetail {
 
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
-		if strings.HasPrefix(line, "Write at ") {
+		if strings.HasPrefix(line, "Write at ") || strings.HasPrefix(line, "Previous write at ") {
 			currentOp = "write"
 			parts := strings.Fields(line)
-			if len(parts) >= 3 {
+			if strings.HasPrefix(line, "Previous write at ") && len(parts) >= 4 {
+				detail.SharedMemory = parts[3]
+			} else if len(parts) >= 3 {
 				detail.SharedMemory = parts[2]
 			}
 			continue
 		} else if strings.HasPrefix(line, "Previous read at ") || strings.HasPrefix(line, "Read at ") {
 			currentOp = "read"
 			parts := strings.Fields(line)
-			if len(parts) >= 4 {
+			if strings.HasPrefix(line, "Previous read at ") && len(parts) >= 4 {
 				detail.SharedMemory = parts[3]
+			} else if len(parts) >= 3 {
+				detail.SharedMemory = parts[2]
 			}
 			continue
 		}
@@ -97,8 +101,8 @@ func (r *RaceReportDetail) BuildRaceFixPrompt(sourceCode, fileName string) strin
 	if r.SharedMemory != "" {
 		sb.WriteString(fmt.Sprintf("• Conflicting memory address: %s\n", r.SharedMemory))
 	}
-	sb.WriteString("\nSynchronize the concurrent access using sync.Mutex, sync.RWMutex, or channels.\n")
+	sb.WriteString("\nSynchronize the concurrent access using sync/atomic, sync.Mutex, sync.RWMutex, or channels.\n")
 	sb.WriteString(fmt.Sprintf("File to protect: %s\n```go\n%s\n```\n", fileName, sourceCode))
-	sb.WriteString(fmt.Sprintf("Output the complete corrected %s ONLY, without markdown fences:", fileName))
+	sb.WriteString(fmt.Sprintf("PREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks targeting ONLY the racy lines in %s (do NOT rewrite the whole file if it is long). Output ONLY the patch blocks or valid Go code, without markdown fences:", fileName))
 	return sb.String()
 }

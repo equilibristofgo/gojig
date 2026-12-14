@@ -883,26 +883,50 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 				receipt.Record("go_race", "go test -race", ReceiptHealed, "repaired data race")
 				fmt.Printf("⚠️ [DATA RACE DETECTED] Concurrency hazard found during 'go test -race'!\n")
 				raceDetail := ParseRaceReport(string(raceOut))
-				if raceDetail != nil && raceDetail.WriteFile != "" {
-					raceTargetFile := filepath.Join(checkRootDir, raceDetail.WriteFile)
+				targetBase := ""
+				if raceDetail != nil {
+					if raceDetail.WriteFile != "" {
+						targetBase = raceDetail.WriteFile
+					} else if raceDetail.ReadFile != "" {
+						targetBase = raceDetail.ReadFile
+					}
+				}
+				if targetBase == "" && plan != nil && plan.TargetFile != "" {
+					targetBase = filepath.Base(plan.TargetFile)
+				}
+				if raceDetail != nil && targetBase != "" {
+					raceTargetFile := filepath.Join(checkRootDir, targetBase)
 					for _, fc := range filesToCheck {
-						if filepath.Base(fc) == raceDetail.WriteFile {
+						if filepath.Base(fc) == targetBase {
 							raceTargetFile = fc
 							break
 						}
 					}
 					raceSrc, err := os.ReadFile(raceTargetFile)
 					if err == nil {
-						racePrompt := raceDetail.BuildRaceFixPrompt(string(raceSrc), raceDetail.WriteFile)
-						fmt.Printf("🤖 [SLM QWEN-CODER] Fixing data race in %s...\n", raceDetail.WriteFile)
-						fixedCode, err := o.slmClient.GenerateCode("You are a Go concurrency expert. Fix the data race cleanly.", racePrompt)
+						racePrompt := raceDetail.BuildRaceFixPrompt(string(raceSrc), targetBase)
+						fmt.Printf("🤖 [SLM QWEN-CODER] Fixing data race in %s...\n", targetBase)
+						fixedCode, err := o.slmClient.GenerateCode(`You are a Go concurrency expert. Fix the data race cleanly using surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks (mandatory for files over 100 lines). Output ONLY patch blocks or valid Go code.`, racePrompt)
 						if err == nil {
-							formattedRace, _, _ := ApplyPatchOrFullCodeForFile(raceTargetFile, raceSrc, fixedCode)
-							_ = os.WriteFile(raceTargetFile, formattedRace, 0644)
-							continue // Re-verify in next round
+							formattedRace, isSurg, patchErr := ApplyPatchOrFullCodeForFile(raceTargetFile, raceSrc, fixedCode)
+							if isSurg {
+								fmt.Printf("✂️ [SURGICAL PATCH] Applied race fix patch to %s\n", targetBase)
+							}
+							if isSurg || patchErr == nil || len(formattedRace) >= len(raceSrc)*8/10 {
+								_ = os.WriteFile(raceTargetFile, formattedRace, 0644)
+							} else {
+								fmt.Printf("⚠️ [TRUNCATION GUARD] Skipping broken/truncated race rewrite of %s (%d -> %d bytes: %v)\n", targetBase, len(raceSrc), len(formattedRace), patchErr)
+							}
 						}
 					}
 				}
+				lastErrorReport = fmt.Sprintf("Data race detected in round %d:\n%s", round, string(raceOut))
+				continue // NEVER fall through to ReceiptPassed when raceErr != nil
+			}
+			if raceErr != nil {
+				receipt.Record("go_race", "go test -race", ReceiptFailed, "go test -race failed")
+				lastErrorReport = fmt.Sprintf("go test -race failed in round %d:\n%s", round, string(raceOut))
+				continue
 			}
 			receipt.Record("go_race", "go test -race", ReceiptPassed, "")
 
@@ -1063,11 +1087,24 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 }
 
 func (o *Orchestrator) repairCompilationErrors(ctx context.Context, plan *ImpactPlan, filesToCheck []string, filteredDiag string) {
-	systemPrompt := "You are an expert Go programmer. Fix the compilation errors in the provided Go file. Output ONLY valid Go code, no explanations."
+	systemPrompt := `You are an expert Go programmer. Fix the reported compiler, vet, or linter errors in the provided Go file.
+PREFER surgical search-and-replace blocks (mandatory for files over 100 lines to avoid truncation):
+<<<<<<< SEARCH
+[exact lines to replace]
+=======
+[replacement lines]
+>>>>>>> REPLACE
 
+You may output multiple SEARCH/REPLACE blocks. Output ONLY the patch blocks (or full Go code for tiny files), with no markdown fences or explanations.`
+
+	seenFiles := make(map[string]bool)
 	for _, f := range filesToCheck {
 		baseName := filepath.Base(f)
 		cleanPath := filepath.Clean(f)
+		if seenFiles[cleanPath] {
+			continue
+		}
+		seenFiles[cleanPath] = true
 		if strings.Contains(filteredDiag, cleanPath) || strings.Contains(filteredDiag, baseName) {
 			var otherFilesContext strings.Builder
 			for _, otherFile := range filesToCheck {
@@ -1108,14 +1145,17 @@ CRITICAL RULES:
 2. In data model files (such as model.go), ONLY define data structures, types, and constants (like Task, Priority). Do NOT declare services or service methods (like MemoryTaskService or its methods) in model.go!
 3. If this is a test file, ONLY call methods and functions declared in the Package Context above. Note that ListTasks is a method on svc (e.g. svc.ListTasks() or svc.ListTasks(priority)), NOT a standalone function!
 4. In Go, unused local variables cause compiler errors ("declared and not used"). Ensure every declared variable is meaningfully used in logic or assertions (do NOT blindly mask return values or errors with '_' when they should be checked).
-5. Output the complete corrected Go code for %s ONLY, without markdown fences or explanations:`, baseName, string(content), filteredDiag, otherFilesContext.String(), canonicalCtx, plan.Goal, baseName, baseName)
+5. PREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks targeting ONLY the broken lines in %s (do NOT rewrite the whole file if it is long, to avoid truncation). Output ONLY the patch blocks or valid Go code, without markdown fences or explanations:`, baseName, string(content), filteredDiag, otherFilesContext.String(), canonicalCtx, plan.Goal, baseName, baseName)
 
 			fmt.Printf("🤖 [SLM QWEN-CODER] Repairing %s based on compiler feedback...\n", baseName)
 			fixedCode, err := o.slmClient.GenerateCode(systemPrompt, userPromptFix)
 			if err == nil {
-				formatted, isSurg, _ := ApplyPatchOrFullCodeForFile(f, content, fixedCode)
+				formatted, isSurg, patchErr := ApplyPatchOrFullCodeForFile(f, content, fixedCode)
 				if isSurg {
 					fmt.Printf("✂️ [SURGICAL PATCH] Applied search-and-replace block to %s\n", baseName)
+				} else if patchErr != nil && len(content) > 0 && len(formatted) < len(content)*8/10 {
+					fmt.Printf("⚠️ [TRUNCATION GUARD] Skipping broken/truncated whole-file rewrite of %s (%d -> %d bytes: %v)\n", baseName, len(content), len(formatted), patchErr)
+					continue
 				}
 				_ = os.WriteFile(f, formatted, 0644)
 			}
@@ -1124,7 +1164,15 @@ CRITICAL RULES:
 }
 
 func (o *Orchestrator) repairTestFailures(ctx context.Context, plan *ImpactPlan, filesToCheck []string, testReport string) {
-	systemPrompt := "You are an expert Go programmer. The code compiles without syntax errors, but the unit tests failed. Analyze the failure trace and fix the logic in either the implementation or the test assertion. Output the complete corrected Go code for the target file, without markdown fences or explanations."
+	systemPrompt := `You are an expert Go programmer. The code compiles without syntax errors, but the unit tests failed. Analyze the failure trace and fix the logic in either the implementation or the test assertion.
+PREFER surgical search-and-replace blocks (mandatory for files over 100 lines to avoid truncation):
+<<<<<<< SEARCH
+[exact lines to replace]
+=======
+[replacement lines]
+>>>>>>> REPLACE
+
+Output ONLY the patch blocks (or full Go code for tiny files), without markdown fences or explanations.`
 
 	targetDir := filepath.Dir(plan.TargetFile)
 	failures := ParseTestFailures(testReport, targetDir)
@@ -1201,9 +1249,14 @@ func (o *Orchestrator) repairTestFailures(ctx context.Context, plan *ImpactPlan,
 		}
 	}
 
+	seenFiles := make(map[string]bool)
 	for _, f := range filesToCheck {
 		baseName := filepath.Base(f)
 		cleanPath := filepath.Clean(f)
+		if seenFiles[cleanPath] {
+			continue
+		}
+		seenFiles[cleanPath] = true
 
 		// Do not mutate plan.TargetFile (e.g. model.go) during test failure repair unless explicitly named in test report
 		if f == plan.TargetFile && !strings.Contains(testReport, baseName) {
@@ -1240,7 +1293,7 @@ func (o *Orchestrator) repairTestFailures(ctx context.Context, plan *ImpactPlan,
 		if len(failures) > 0 {
 			userPrompt = BuildSurgicalTestPrompt(plan.Goal, failures, f, string(content))
 			if otherFilesContext.Len() > 0 {
-				userPrompt += fmt.Sprintf("\n\nPackage Context (types and functions already declared in this package):\n%s\nCRITICAL: Do NOT redeclare ANY types, structs, or functions already declared in package context above.\nOutput complete corrected Go code for %s ONLY, without markdown fences:", otherFilesContext.String(), baseName)
+				userPrompt += fmt.Sprintf("\n\nPackage Context (types and functions already declared in this package):\n%s\nCRITICAL: Do NOT redeclare ANY types, structs, or functions already declared in package context above.\nPREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks for %s ONLY, without markdown fences:", otherFilesContext.String(), baseName)
 			}
 		} else {
 			userPrompt = fmt.Sprintf(`Goal: %s
@@ -1256,12 +1309,18 @@ Package Context (types already declared in this package):
 %s
 
 Fix the discrepancy so that all tests pass. Do NOT redeclare structs or types from other files.
-Output the complete corrected Go code for %s ONLY, without markdown fences or explanations:`, plan.Goal, testReport, baseName, baseName, string(content), otherFilesContext.String(), baseName)
+PREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks targeting ONLY the failing lines in %s, without markdown fences or explanations:`, plan.Goal, testReport, baseName, baseName, string(content), otherFilesContext.String(), baseName)
 		}
 
 		fixedCode, err := o.slmClient.GenerateCode(systemPrompt, userPrompt)
 		if err == nil {
-			formatted, _, _ := ApplyPatchOrFullCodeForFile(f, content, fixedCode)
+			formatted, isSurg, patchErr := ApplyPatchOrFullCodeForFile(f, content, fixedCode)
+			if isSurg {
+				fmt.Printf("✂️ [SURGICAL PATCH] Applied search-and-replace block to %s\n", baseName)
+			} else if patchErr != nil && len(content) > 0 && len(formatted) < len(content)*8/10 {
+				fmt.Printf("⚠️ [TRUNCATION GUARD] Skipping broken/truncated whole-file rewrite of %s (%d -> %d bytes: %v)\n", baseName, len(content), len(formatted), patchErr)
+				continue
+			}
 			_ = os.WriteFile(f, formatted, 0644)
 			fmt.Printf("📝 Repaired %s for test failure.\n", baseName)
 		}
