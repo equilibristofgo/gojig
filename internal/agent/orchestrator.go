@@ -886,7 +886,7 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 			receipt.Record("go_test", "go test", ReceiptPassed, "")
 
 			// Check for data races with -race
-			cmdCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			cmdCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
 			raceCmd := exec.CommandContext(cmdCtx, "go", "test", "-race", "./...")
 			raceCmd.Dir = checkRootDir
 			raceOut, raceErr := raceCmd.CombinedOutput()
