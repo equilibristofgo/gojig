@@ -1143,12 +1143,19 @@ You may output multiple SEARCH/REPLACE blocks. Output ONLY the patch blocks (or 
 				fmt.Printf("📖 [CANONICAL EXAMPLE] Injecting real repo exemplar into repair prompt (%d bytes)\n", len(canonicalCtx))
 			}
 
+			// Chunked multi-hunk guard for 9B SLMs: if a single file has >6 simultaneous errors,
+			// focus this round on the first 5 errors so Qwen emits small, 100%-accurate SEARCH/REPLACE blocks.
+			focusedDiag, chunkNote := focusDiagnosticsChunk(filteredDiag, 5)
+			if chunkNote != "" {
+				fmt.Printf("🧩 [CHUNKED REPAIR] %s\n", chunkNote)
+			}
+
 			userPromptFix := fmt.Sprintf(`File to fix: %s
 Current content:
 %s
 
 Compiler error output:
-%s
+%s%s
 
 Package Context (types and functions already declared in this package):
 %s%s
@@ -1156,13 +1163,13 @@ Package Context (types and functions already declared in this package):
 Goal was:
 %s
 
-Fix all errors in %s.
+Fix all errors shown above in %s.
 CRITICAL RULES:
 1. Do NOT redeclare ANY types, structs, interfaces, methods, or variables already defined in the package context above.
 2. In data model files (such as model.go), ONLY define data structures, types, and constants (like Task, Priority). Do NOT declare services or service methods (like MemoryTaskService or its methods) in model.go!
 3. If this is a test file, ONLY call methods and functions declared in the Package Context above. Note that ListTasks is a method on svc (e.g. svc.ListTasks() or svc.ListTasks(priority)), NOT a standalone function!
 4. In Go, unused local variables cause compiler errors ("declared and not used"). Ensure every declared variable is meaningfully used in logic or assertions (do NOT blindly mask return values or errors with '_' when they should be checked).
-5. PREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks targeting ONLY the broken lines in %s (do NOT rewrite the whole file if it is long, to avoid truncation). Output ONLY the patch blocks or valid Go code, without markdown fences or explanations:`, baseName, string(content), filteredDiag, otherFilesContext.String(), canonicalCtx, plan.Goal, baseName, baseName)
+5. PREFER surgical <<<<<<< SEARCH / ======= / >>>>>>> REPLACE blocks targeting ONLY the broken lines in %s (do NOT rewrite the whole file if it is long, to avoid truncation). Output ONLY the patch blocks or valid Go code, without markdown fences or explanations:`, baseName, string(content), focusedDiag, chunkNote, otherFilesContext.String(), canonicalCtx, plan.Goal, baseName, baseName)
 
 			fmt.Printf("🤖 [SLM QWEN-CODER] Repairing %s based on compiler feedback...\n", baseName)
 			fixedCode, err := o.slmClient.GenerateCode(systemPrompt, userPromptFix)
@@ -1742,7 +1749,14 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 		return true
 	}
 
-	if !runStep("go build", "go", "build", "./...") {
+	// Build all non-ignored packages using `go test -run=^$` (compiles both main and test packages
+	// without writing any compiled binaries into the working tree).
+	verifyPkgs := listWorkspacePackages(ctx, o.workspaceDir, "./...", false)
+	if len(verifyPkgs) == 0 {
+		verifyPkgs = []string{"./..."}
+	}
+	buildArgs := append([]string{"test", "-run=^$"}, verifyPkgs...)
+	if !runStep("go build", "go", buildArgs...) {
 		snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3)
 		if snippets != "" {
 			sections = append(sections, snippets)
@@ -1750,7 +1764,8 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 		sections = append(sections, buildVerifyNextStep(false, firstFailedStep, failDiag.String()))
 		return false, strings.Join(sections, "\n\n")
 	}
-	runStep("go vet", "go", "vet", "./...")
+	vetArgs := append([]string{"vet"}, verifyPkgs...)
+	runStep("go vet", "go", vetArgs...)
 
 	if ruleFiles, err := filepath.Glob(filepath.Join(o.workspaceDir, ".clef", "*.go")); err == nil && len(ruleFiles) > 0 {
 		var absRules []string
@@ -2258,25 +2273,118 @@ func runCmdWithIdleTimeout(ctx context.Context, dir string, idleTimeout time.Dur
 	}
 }
 
-// listTestPackages returns all Go packages matching pkgPattern (default "./...") that contain
-// at least one test file, falling back to []string{"."} if `go list` fails.
-func listTestPackages(ctx context.Context, dir, pkgPattern string) []string {
+// loadClefIgnorePrefixes reads optional `.clef/ignore` path prefixes (plus default `sandboxes`).
+func loadClefIgnorePrefixes(dir string) []string {
+	prefixes := []string{"sandboxes"}
+	b, err := os.ReadFile(filepath.Join(dir, ".clef", "ignore"))
+	if err != nil {
+		return prefixes
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		p := strings.TrimSpace(line)
+		if p == "" || strings.HasPrefix(p, "#") {
+			continue
+		}
+		p = strings.Trim(filepath.ToSlash(p), "/")
+		if p != "" {
+			prefixes = append(prefixes, p)
+		}
+	}
+	return prefixes
+}
+
+// listWorkspacePackages lists Go packages under dir matching pkgPattern, excluding `.clef/ignore`
+// prefixes (including `sandboxes/` by default). When onlyWithTests is true, only packages with
+// at least one *_test.go file are returned.
+func listWorkspacePackages(ctx context.Context, dir, pkgPattern string, onlyWithTests bool) []string {
 	if strings.TrimSpace(pkgPattern) == "" {
 		pkgPattern = "./..."
 	}
-	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}", pkgPattern)
+	tmpl := "{{.ImportPath}}\t{{.Dir}}"
+	if onlyWithTests {
+		tmpl = "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}\t{{.Dir}}{{end}}"
+	}
+	cmd := exec.CommandContext(ctx, "go", "list", "-f", tmpl, pkgPattern)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		return []string{"."}
+		if onlyWithTests {
+			return []string{"."}
+		}
+		return []string{pkgPattern}
 	}
+	absRoot, _ := filepath.Abs(dir)
+	ignores := loadClefIgnorePrefixes(dir)
 	var pkgs []string
 	for _, line := range strings.Split(string(out), "\n") {
-		if p := strings.TrimSpace(line); p != "" {
-			pkgs = append(pkgs, p)
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
 		}
+		parts := strings.SplitN(line, "\t", 2)
+		imp := strings.TrimSpace(parts[0])
+		if imp == "" {
+			continue
+		}
+		if len(parts) == 2 && absRoot != "" {
+			if rel, rerr := filepath.Rel(absRoot, strings.TrimSpace(parts[1])); rerr == nil {
+				relSlash := filepath.ToSlash(rel)
+				ignored := false
+				for _, ig := range ignores {
+					if relSlash == ig || strings.HasPrefix(relSlash, ig+"/") {
+						ignored = true
+						break
+					}
+				}
+				if ignored {
+					continue
+				}
+			}
+		}
+		pkgs = append(pkgs, imp)
 	}
 	return pkgs
+}
+
+// listTestPackages returns all non-ignored Go packages matching pkgPattern (default "./...")
+// that contain at least one test file.
+func listTestPackages(ctx context.Context, dir, pkgPattern string) []string {
+	return listWorkspacePackages(ctx, dir, pkgPattern, true)
+}
+
+// focusDiagnosticsChunk caps large multi-error diagnostic outputs to maxErrors lines so
+// smaller local SLMs (7B-9B) can resolve large refactors cleanly in small surgical batches.
+func focusDiagnosticsChunk(diag string, maxErrors int) (string, string) {
+	if maxErrors <= 0 {
+		return diag, ""
+	}
+	lines := strings.Split(strings.TrimSpace(diag), "\n")
+	var headerLines, errLines []string
+	for _, l := range lines {
+		trimmed := strings.TrimSpace(l)
+		if trimmed == "" {
+			continue
+		}
+		if strings.Contains(trimmed, "[Error]") || strings.Contains(trimmed, ".go:") {
+			errLines = append(errLines, l)
+		} else {
+			headerLines = append(headerLines, l)
+		}
+	}
+	if len(errLines) <= maxErrors+1 {
+		return diag, ""
+	}
+	var sb strings.Builder
+	for _, h := range headerLines {
+		sb.WriteString(h)
+		sb.WriteString("\n")
+	}
+	for _, e := range errLines[:maxErrors] {
+		sb.WriteString(e)
+		sb.WriteString("\n")
+	}
+	note := fmt.Sprintf("\n(Focused on first %d of %d errors — fix ONLY these %d errors cleanly with surgical SEARCH/REPLACE blocks; remaining errors will be repaired in the next round.)", maxErrors, len(errLines), maxErrors)
+	return strings.TrimSpace(sb.String()), note
 }
 
 // ruleguardEnv returns os.Environ() augmented with a cached GOPATH shim pointing to

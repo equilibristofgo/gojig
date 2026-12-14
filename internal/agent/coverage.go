@@ -82,9 +82,38 @@ func AnalyzeCoverageReport(ctx context.Context, targetDir, pkgPattern string) (*
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	cmd := exec.CommandContext(cmdCtx, "go", "test", "-coverprofile="+covFile, pkgPattern)
-	cmd.Dir = absRoot
-	out, err := cmd.CombinedOutput()
+	// Respect .clef/ignore and default sandboxes/ exclusion when expanding ./...
+	covPkgs := []string{pkgPattern}
+	if pkgPattern == "./..." {
+		if expanded := listWorkspacePackages(cmdCtx, absRoot, "./...", false); len(expanded) > 0 {
+			covPkgs = expanded
+		}
+	}
+
+	runCov := func(localToolchain bool, extraArgs ...string) ([]byte, error) {
+		args := append([]string{"test"}, extraArgs...)
+		args = append(args, "-coverprofile="+covFile)
+		args = append(args, covPkgs...)
+		c := exec.CommandContext(cmdCtx, "go", args...)
+		c.Dir = absRoot
+		if localToolchain {
+			var cleanEnv []string
+			for _, kv := range os.Environ() {
+				if strings.HasPrefix(kv, "GOROOT=") || strings.HasPrefix(kv, "GOTOOLCHAIN=") {
+					continue
+				}
+				cleanEnv = append(cleanEnv, kv)
+			}
+			c.Env = append(cleanEnv, "GOTOOLCHAIN=auto")
+		}
+		return c.CombinedOutput()
+	}
+
+	out, err := runCov(false)
+	if err != nil && strings.Contains(string(out), "does not match go tool version") {
+		// Retry with GOTOOLCHAIN=local + clean GOROOT mismatch guard across Go toolchain versions
+		out, err = runCov(true)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("coverage run failed: %w, output: %s", err, compactStepFailureOutput("go test", strings.TrimSpace(string(out)), 2000))
 	}
