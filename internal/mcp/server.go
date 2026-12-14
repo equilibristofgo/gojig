@@ -16,6 +16,27 @@ type ProgressReporter func(progress float64, total float64, message string)
 
 type progressReporterKey struct{}
 
+// VerifyFilter carries optional fast-iteration test filters for go_verify_and_autofix.
+type VerifyFilter struct {
+	TestRun string
+	Pkg     string
+}
+
+type verifyFilterKey struct{}
+
+// ContextWithVerifyFilter attaches optional test_run and pkg filters to ctx.
+func ContextWithVerifyFilter(ctx context.Context, f VerifyFilter) context.Context {
+	return context.WithValue(ctx, verifyFilterKey{}, f)
+}
+
+// GetVerifyFilter retrieves optional test_run and pkg filters from ctx.
+func GetVerifyFilter(ctx context.Context) VerifyFilter {
+	if f, ok := ctx.Value(verifyFilterKey{}).(VerifyFilter); ok {
+		return f
+	}
+	return VerifyFilter{}
+}
+
 // ContextWithProgressReporter attaches a progress reporter to the context
 func ContextWithProgressReporter(ctx context.Context, reporter ProgressReporter) context.Context {
 	return context.WithValue(ctx, progressReporterKey{}, reporter)
@@ -385,10 +406,19 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			},
 			{
 				"name":        "go_verify_and_autofix",
-				"description": "[Phase 3: Verify & Heal] Uses gopls compiler diagnostics and Clef-Flash to detect broken references or tests, and triggers targeted auto-correction.",
+				"description": "[Phase 3: Verify & Heal] Runs go build, go vet, ruleguard (.clef/*.go), and go test -v -race with idle watchdog. Pass optional test_run and/or pkg for 2-second targeted iteration before running the full suite.",
 				"inputSchema": map[string]interface{}{
-					"type":       "object",
-					"properties": map[string]interface{}{},
+					"type": "object",
+					"properties": map[string]interface{}{
+						"test_run": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional Go -run regex to run only matching tests during fast iteration (e.g. 'TestMyFeature'). Omit for full suite.",
+						},
+						"pkg": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional Go package pattern to scope tests (e.g. './billing/...' or './notifications/...'). Omit for all packages.",
+						},
+					},
 				},
 			},
 			{
@@ -736,6 +766,14 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			}
 
 		case "go_verify_and_autofix":
+			testRun, _ := params.Arguments["test_run"].(string)
+			pkgFilter, _ := params.Arguments["pkg"].(string)
+			if testRun != "" || pkgFilter != "" {
+				toolCtx = ContextWithVerifyFilter(toolCtx, VerifyFilter{
+					TestRun: strings.TrimSpace(testRun),
+					Pkg:     strings.TrimSpace(pkgFilter),
+				})
+			}
 			if s.handlers.VerifyFn != nil {
 				output, err = s.handlers.VerifyFn(toolCtx)
 			} else {

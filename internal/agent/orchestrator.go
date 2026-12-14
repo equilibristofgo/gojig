@@ -1739,11 +1739,19 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 			idleTimeout = d
 		}
 	}
-	testPkgs := listTestPackages(ctx, o.workspaceDir)
+	filter := mcp.GetVerifyFilter(ctx)
+	pkgPattern := filter.Pkg
+	if pkgPattern == "" {
+		pkgPattern = strings.TrimSpace(os.Getenv("GOJIG_TEST_PKG"))
+	}
+	testPkgs := listTestPackages(ctx, o.workspaceDir, pkgPattern)
 	if len(testPkgs) == 0 {
 		sections = append(sections, "✅ [go test -race] PASS (no test packages)")
 	} else {
-		testRun := strings.TrimSpace(os.Getenv("GOJIG_TEST_RUN"))
+		testRun := filter.TestRun
+		if testRun == "" {
+			testRun = strings.TrimSpace(os.Getenv("GOJIG_TEST_RUN"))
+		}
 		var failedPkgs []string
 		for _, pkg := range testPkgs {
 			testArgs := []string{"test", "-v", "-race", "-count=1", "-timeout", "5m"}
@@ -2159,10 +2167,13 @@ func runCmdWithIdleTimeout(ctx context.Context, dir string, idleTimeout time.Dur
 	}
 }
 
-// listTestPackages returns all Go packages in dir that contain at least one test file,
-// falling back to []string{"."} if `go list` fails.
-func listTestPackages(ctx context.Context, dir string) []string {
-	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}", "./...")
+// listTestPackages returns all Go packages matching pkgPattern (default "./...") that contain
+// at least one test file, falling back to []string{"."} if `go list` fails.
+func listTestPackages(ctx context.Context, dir, pkgPattern string) []string {
+	if strings.TrimSpace(pkgPattern) == "" {
+		pkgPattern = "./..."
+	}
+	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}", pkgPattern)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
