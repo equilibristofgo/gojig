@@ -1269,6 +1269,10 @@ Output the complete corrected Go code for %s ONLY, without markdown fences or ex
 }
 
 func (o *Orchestrator) ensureFeatureTests(ctx context.Context, plan *ImpactPlan, targetDir string, filesToCheck *[]string) bool {
+	if plan != nil && strings.HasSuffix(plan.TargetFile, "_test.go") {
+		fmt.Printf("ℹ️ [CLOSED-LOOP TDD] Goal already targets test file %s; skipping extra test generation.\n", filepath.Base(plan.TargetFile))
+		return false
+	}
 	fmt.Printf("🧪 [CLOSED-LOOP TDD] Evaluating test coverage for goal: \"%s\"...\n", plan.Goal)
 
 	// 1. Locate primary test file in target directory or across impacted packages
@@ -1918,6 +1922,7 @@ func filterDiagnosticsForFiles(rawDiag string, files []string) string {
 	lines := strings.Split(trimmed, "\n")
 	currentFileHeader := ""
 	var currentFileErrors []string
+	inErrorDiag := false
 
 	for _, line := range lines {
 		if strings.HasPrefix(line, "File `") {
@@ -1927,6 +1932,7 @@ func filterDiagnosticsForFiles(rawDiag string, files []string) string {
 			}
 			currentFileHeader = ""
 			currentFileErrors = nil
+			inErrorDiag = false
 
 			parts := strings.Split(line, "`")
 			if len(parts) >= 2 {
@@ -1936,8 +1942,12 @@ func filterDiagnosticsForFiles(rawDiag string, files []string) string {
 				}
 			}
 		} else if currentFileHeader != "" {
-			// Ignore [Hint] or [Info] diagnostics
-			if strings.Contains(line, "[Error]") || (!strings.Contains(line, "[Hint]") && !strings.Contains(line, "[Info]") && strings.TrimSpace(line) != "") {
+			if strings.Contains(line, "[Error]") {
+				inErrorDiag = true
+				currentFileErrors = append(currentFileErrors, line)
+			} else if strings.Contains(line, "[Hint]") || strings.Contains(line, "[Info]") || strings.Contains(line, "[Warning]") {
+				inErrorDiag = false
+			} else if inErrorDiag && strings.TrimSpace(line) != "" {
 				currentFileErrors = append(currentFileErrors, line)
 			}
 		}
