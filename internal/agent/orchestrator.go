@@ -1332,6 +1332,10 @@ func (o *Orchestrator) ensureFeatureTests(ctx context.Context, plan *ImpactPlan,
 		fmt.Printf("ℹ️ [CLOSED-LOOP TDD] Goal already targets test file %s; skipping extra test generation.\n", filepath.Base(plan.TargetFile))
 		return false
 	}
+	if plan != nil && strings.Contains(filepath.ToSlash(plan.TargetFile), "/mocks/") {
+		fmt.Printf("ℹ️ [CLOSED-LOOP TDD] Target %s is in a mocks/ package; skipping test generation.\n", filepath.Base(plan.TargetFile))
+		return false
+	}
 	fmt.Printf("🧪 [CLOSED-LOOP TDD] Evaluating test coverage for goal: \"%s\"...\n", plan.Goal)
 
 	// 1. Locate primary test file in target directory or across impacted packages
