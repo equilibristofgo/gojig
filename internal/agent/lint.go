@@ -254,8 +254,14 @@ func collectRawLintDiagnostics(ctx context.Context, targetDir string, pkgPattern
 	if ruleFiles, err := filepath.Glob(filepath.Join(targetDir, ".clef", "*.go")); err == nil && len(ruleFiles) > 0 {
 		if _, err := exec.LookPath("ruleguard"); err == nil {
 			rgArgs := append([]string{"-rules", strings.Join(ruleFiles, ",")}, pkgPatterns...)
-			if ok, diag := runTool(ctx, targetDir, 30*time.Second, "ruleguard", rgArgs...); !ok {
-				allLines = append(allLines, strings.Split(diag, "\n")...)
+			rgCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			cmd := exec.CommandContext(rgCtx, "ruleguard", rgArgs...)
+			cmd.Dir = targetDir
+			cmd.Env = ruleguardEnv()
+			out, rerr := cmd.CombinedOutput()
+			cancel()
+			if rerr != nil {
+				allLines = append(allLines, strings.Split(strings.TrimSpace(string(out)), "\n")...)
 			}
 		}
 	}

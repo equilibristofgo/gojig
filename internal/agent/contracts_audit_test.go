@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-func TestPart3GuardrailsDetectors(t *testing.T) {
+func TestContractsAuditDetectors(t *testing.T) {
 	dir := t.TempDir()
 
 	// 1. OpenAPI spec missing a route registered in Go
@@ -41,9 +42,9 @@ func routes(mux *http.ServeMux) {
 		t.Fatal(err)
 	}
 
-	report, err := RunPart3Audit(context.Background(), dir)
+	report, err := RunContractsAudit(context.Background(), dir)
 	if err != nil {
-		t.Fatalf("RunPart3Audit failed: %v", err)
+		t.Fatalf("RunContractsAudit failed: %v", err)
 	}
 	if report.Passed {
 		t.Fatalf("expected audit to fail on SQLi/rows.Close/secret, got passed=true")
@@ -191,5 +192,162 @@ func TestAntoraNonDestructiveModule(t *testing.T) {
 	// Verify new tech module glossary and index exist
 	if _, err := os.Stat(filepath.Join(dir, "docs", "modules", "tech", "pages", "glossary.adoc")); err != nil {
 		t.Errorf("expected modules/tech/pages/glossary.adoc: %v", err)
+	}
+}
+
+func TestContractsAuditSQLRowsCloseIgnoresURLQuery(t *testing.T) {
+	dir := t.TempDir()
+	goCode := `package demo
+
+import (
+	"database/sql"
+	"net/http"
+)
+
+func httpHandler(w http.ResponseWriter, r *http.Request) {
+	_ = r.URL.Query().Get("version")
+}
+
+func loopClose(db *sql.DB) error {
+	rows, err := db.Query("SELECT id FROM users")
+	if err != nil {
+		return err
+	}
+	rows.Close()
+	return nil
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "ok.go"), []byte(goCode), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := RunContractsAudit(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("RunContractsAudit failed: %v", err)
+	}
+	for _, f := range report.Findings {
+		if f.Rule == "sql_rows_close" {
+			t.Fatalf("unexpected sql_rows_close false positive: %+v", f)
+		}
+	}
+}
+
+func TestCompactStepFailureOutputPreservesGoTestFailuresAfterMigrations(t *testing.T) {
+	var sb strings.Builder
+	for i := 1; i <= 60; i++ {
+		sb.WriteString("2026/12/13 22:38:28 OK   00001_very_long_goose_migration_file_name_for_testing.sql (12.34ms)\n")
+	}
+	sb.WriteString("--- FAIL: TestAdminUsersList (0.12s)\n")
+	sb.WriteString("    admin_users_test.go:42: expected 200, got 500\n")
+	sb.WriteString("FAIL\tvericool/registry-server\t3.45s\n")
+
+	got := compactStepFailureOutput("go test -race", sb.String(), 600)
+	if !strings.Contains(got, "--- FAIL: TestAdminUsersList") {
+		t.Fatalf("expected failure header to be preserved, got:\n%s", got)
+	}
+	if !strings.Contains(got, "admin_users_test.go:42") {
+		t.Fatalf("expected failing file:line to be preserved, got:\n%s", got)
+	}
+	if !strings.Contains(got, "FAIL\tvericool/registry-server") {
+		t.Fatalf("expected package FAIL summary to be preserved, got:\n%s", got)
+	}
+}
+
+func TestRunCmdWithIdleTimeout(t *testing.T) {
+	// 1. Command that keeps emitting output beyond idleTimeout should NOT time out
+	out, idleTimedOut, err := runCmdWithIdleTimeout(
+		context.Background(),
+		t.TempDir(),
+		150*time.Millisecond,
+		"sh", "-c", "for i in 1 2 3 4; do echo tick-$i; sleep 0.06; done",
+	)
+	if err != nil || idleTimedOut {
+		t.Fatalf("expected active streaming command to succeed, got idleTimedOut=%v err=%v out=%q", idleTimedOut, err, string(out))
+	}
+	if !strings.Contains(string(out), "tick-4") {
+		t.Fatalf("expected full output, got %q", string(out))
+	}
+
+	// 2. Command that hangs silently should trigger idle timeout quickly
+	_, idleTimedOut, err = runCmdWithIdleTimeout(
+		context.Background(),
+		t.TempDir(),
+		120*time.Millisecond,
+		"sh", "-c", "sleep 5",
+	)
+	if !idleTimedOut || err == nil {
+		t.Fatalf("expected silent hang to trigger idle timeout, got idleTimedOut=%v err=%v", idleTimedOut, err)
+	}
+}
+
+func TestCompactStepFailureOutputPreservesSIGQUITDeadlockStack(t *testing.T) {
+	var sb strings.Builder
+	for i := 1; i <= 50; i++ {
+		sb.WriteString("2026/12/13 23:50:00 OK   00001_goose_migration_setup_log_line_padding.sql (10ms)\n")
+	}
+	sb.WriteString("SIGQUIT: quit\n")
+	sb.WriteString("goroutine 42 [sync.RWMutex.Lock]:\n")
+	sb.WriteString("sync.(*RWMutex).Lock(0x12345)\n")
+	sb.WriteString("\t/usr/local/go/src/sync/rwmutex.go:152 +0x70\n")
+	sb.WriteString("registry-server.validateJWT({0x1, 0x2})\n")
+	sb.WriteString("\t/home/jose/workspace/vericool/registry-server/crypto.go:220 +0x123\n")
+	sb.WriteString("idle timeout: test produced no output for 25s (possible deadlock)\n")
+
+	got := compactStepFailureOutput("go test -race", sb.String(), 800)
+	for _, want := range []string{"SIGQUIT: quit", "sync.(*RWMutex).Lock", "crypto.go:220", "idle timeout:"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %q in compacted SIGQUIT output, got:\n%s", want, got)
+		}
+	}
+}
+
+func TestCompactStepFailureOutputDropsPassingTestLogs(t *testing.T) {
+	var sb strings.Builder
+	for i := 1; i <= 40; i++ {
+		sb.WriteString("=== RUN   TestPassingVerbose\n")
+		sb.WriteString("    lifecycle_ownership_test.go:74: ✔ QA-09: Ownership cerrado correctamente\n")
+		sb.WriteString("--- PASS: TestPassingVerbose (0.01s)\n")
+	}
+	sb.WriteString("=== RUN   TestBrokenHandler\n")
+	sb.WriteString("    broken_handler_test.go:99: expected 200, got 500\n")
+	sb.WriteString("--- FAIL: TestBrokenHandler (0.10s)\n")
+	sb.WriteString("FAIL\tregistry-server\t1.23s\n")
+
+	got := compactStepFailureOutput("go test -race", sb.String(), 800)
+	if strings.Contains(got, "lifecycle_ownership_test.go:74") {
+		t.Fatalf("passing test t.Logf should be dropped, got:\n%s", got)
+	}
+	if !strings.Contains(got, "broken_handler_test.go:99") || !strings.Contains(got, "--- FAIL: TestBrokenHandler") {
+		t.Fatalf("expected failing test assertion to be preserved, got:\n%s", got)
+	}
+}
+
+func TestContractsAuditInlineIgnoreDirective(t *testing.T) {
+	dir := t.TempDir()
+	goCode := `package demo
+
+import (
+	"database/sql"
+	"fmt"
+)
+
+func dumpAllowlisted(db *sql.DB, tbl string) error {
+	// gojig:ignore sql_injection_risk,sql_no_select_star -- tbl is allowlisted
+	rows, err := db.Query(fmt.Sprintf("SELECT * FROM %s", tbl))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	return nil
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "dump.go"), []byte(goCode), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := RunContractsAudit(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("RunContractsAudit failed: %v", err)
+	}
+	if !report.Passed || len(report.Findings) != 0 {
+		t.Fatalf("expected inline gojig:ignore to suppress allowlisted findings, got passed=%v findings=%+v", report.Passed, report.Findings)
 	}
 }

@@ -1,13 +1,17 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"go/ast"
@@ -1610,7 +1614,14 @@ func (o *Orchestrator) VerifyAndAutofixSummary(ctx context.Context) (string, err
 	return fmt.Sprintf("Clean: %v. Report: %s", clean, report), nil
 }
 
-// verifyWorkspaceDeterministic runs 0-token workspace verification (go build, go vet, ruleguard, go test -race -timeout 20s)
+// VerifyWorkspaceDeterministic runs 0-token workspace verification (go build, go vet, ruleguard, go test -v -race with idle watchdog)
+// without requiring gopls or an SLM client.
+func VerifyWorkspaceDeterministic(ctx context.Context, workspaceDir string) (bool, string) {
+	o := &Orchestrator{workspaceDir: workspaceDir}
+	return o.verifyWorkspaceDeterministic(ctx)
+}
+
+// verifyWorkspaceDeterministic runs 0-token workspace verification (go build, go vet, ruleguard, go test -race with idle watchdog)
 // with HATEOAS compact output (STATUS + surgical ±5-line SNIPPETs + NEXT_STEP) so small local SLMs chain autofix loops cleanly.
 func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, string) {
 	var sections []string
@@ -1631,10 +1642,8 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 			if trimmed == "" {
 				trimmed = err.Error()
 			}
-			// Keep deadlock/stack traces compact for small context windows
-			if len(trimmed) > 2200 {
-				trimmed = trimmed[:2200] + "\n... [truncated for compact context]"
-			}
+			// Keep deadlock/stack traces compact for small context windows without hiding actual test failures at the tail
+			trimmed = compactStepFailureOutput(name, trimmed, 3200)
 			sections = append(sections, fmt.Sprintf("❌ [%s] FAILED:\n%s", name, trimmed))
 			failDiag.WriteString(trimmed)
 			failDiag.WriteString("\n")
@@ -1659,19 +1668,114 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 	runStep("go vet", "go", "vet", "./...")
 
 	if ruleFiles, err := filepath.Glob(filepath.Join(o.workspaceDir, ".clef", "*.go")); err == nil && len(ruleFiles) > 0 {
-		if _, err := exec.LookPath("ruleguard"); err == nil {
-			var relRules []string
-			for _, rf := range ruleFiles {
-				if rel, rerr := filepath.Rel(o.workspaceDir, rf); rerr == nil {
-					relRules = append(relRules, rel)
-				}
+		var absRules []string
+		for _, rf := range ruleFiles {
+			if abs, aerr := filepath.Abs(rf); aerr == nil {
+				absRules = append(absRules, filepath.ToSlash(abs))
 			}
-			runStep("ruleguard", "ruleguard", "-rules", strings.Join(relRules, ","), "./...")
+		}
+		if _, err := exec.LookPath("ruleguard"); err == nil && len(absRules) > 0 {
+			cmd := exec.CommandContext(ctx, "ruleguard", "-rules", strings.Join(absRules, ","), "./...")
+			cmd.Dir = o.workspaceDir
+			cmd.Env = ruleguardEnv()
+			out, rerr := cmd.CombinedOutput()
+			trimmed := strings.TrimSpace(string(out))
+			if rerr != nil {
+				filteredDiag := trimmed
+				blocked := true
+				if HasBaseline(o.workspaceDir) && trimmed != "" {
+					parsed := parseLintDiagnostics(o.workspaceDir, strings.Split(trimmed, "\n"))
+					if len(parsed) > 0 {
+						if b, berr := LoadBaseline(o.workspaceDir); berr == nil {
+							type bKey struct{ file, rule, fp string }
+							bCounts := make(map[bKey]int, len(b.Entries))
+							for _, e := range b.Entries {
+								bCounts[bKey{e.File, e.Rule, e.Fingerprint}]++
+							}
+							seen := make(map[bKey]int)
+							var newRaw []string
+							for _, d := range parsed {
+								k := bKey{d.File, d.Rule, d.Fingerprint}
+								if seen[k] < bCounts[k] {
+									seen[k]++
+								} else {
+									newRaw = append(newRaw, d.Raw)
+								}
+							}
+							if len(newRaw) == 0 {
+								blocked = false
+								sections = append(sections, fmt.Sprintf("✅ [ruleguard] PASS (%d legacy violation(s) frozen in baseline)", len(parsed)))
+							} else {
+								filteredDiag = strings.Join(newRaw, "\n")
+							}
+						}
+					}
+				}
+				if blocked {
+					allClean = false
+					if firstFailedStep == "" {
+						firstFailedStep = "ruleguard"
+					}
+					if filteredDiag == "" {
+						filteredDiag = rerr.Error()
+					}
+					filteredDiag = compactStepFailureOutput("ruleguard", filteredDiag, 3200)
+					sections = append(sections, fmt.Sprintf("❌ [ruleguard] FAILED:\n%s", filteredDiag))
+					failDiag.WriteString(filteredDiag)
+					failDiag.WriteString("\n")
+				}
+			} else {
+				sections = append(sections, "✅ [ruleguard] PASS")
+			}
 		}
 	}
 
-	// -timeout 20s fails fast on sync.Mutex / channel deadlocks instead of hanging IDE MCP clients (60s timeout)
-	runStep("go test -race", "go", "test", "-race", "-count=1", "-timeout", "20s", "./...")
+	// Idle-timeout watchdog: run per-package `go test -v -race` so cmd/go streams output live instead of
+	// buffering entire packages (which `go test -v ./...` does when multiple packages match).
+	// That lets large real-world suites finish naturally while still catching true deadlocks via SIGQUIT.
+	idleTimeout := 30 * time.Second
+	if rawIdle := strings.TrimSpace(os.Getenv("GOJIG_TEST_IDLE_TIMEOUT")); rawIdle != "" {
+		if d, err := time.ParseDuration(rawIdle); err == nil && d > 0 {
+			idleTimeout = d
+		}
+	}
+	testPkgs := listTestPackages(ctx, o.workspaceDir)
+	if len(testPkgs) == 0 {
+		sections = append(sections, "✅ [go test -race] PASS (no test packages)")
+	} else {
+		testRun := strings.TrimSpace(os.Getenv("GOJIG_TEST_RUN"))
+		var failedPkgs []string
+		for _, pkg := range testPkgs {
+			testArgs := []string{"test", "-v", "-race", "-count=1", "-timeout", "5m"}
+			if testRun != "" {
+				testArgs = append(testArgs, "-run", testRun)
+			}
+			testArgs = append(testArgs, pkg)
+			testOut, timedOutIdle, testErr := runCmdWithIdleTimeout(ctx, o.workspaceDir, idleTimeout, "go", testArgs...)
+			if testErr != nil {
+				allClean = false
+				if firstFailedStep == "" {
+					firstFailedStep = "go test -race"
+				}
+				trimmed := strings.TrimSpace(string(testOut))
+				if trimmed == "" {
+					trimmed = testErr.Error()
+				} else if timedOutIdle {
+					trimmed = trimmed + "\n" + testErr.Error()
+				}
+				trimmed = compactStepFailureOutput("go test -race", trimmed, 3200)
+				failedPkgs = append(failedPkgs, fmt.Sprintf("--- package %s ---\n%s", pkg, trimmed))
+			}
+		}
+		if len(failedPkgs) > 0 {
+			joined := strings.Join(failedPkgs, "\n\n")
+			sections = append(sections, fmt.Sprintf("❌ [go test -race] FAILED:\n%s", joined))
+			failDiag.WriteString(joined)
+			failDiag.WriteString("\n")
+		} else {
+			sections = append(sections, fmt.Sprintf("✅ [go test -race] PASS (%d packages)", len(testPkgs)))
+		}
+	}
 
 	if !allClean {
 		if snippets := extractSurgicalSnippets(o.workspaceDir, failDiag.String(), 3); snippets != "" {
@@ -1884,5 +1988,263 @@ func (o *Orchestrator) SearchRelativeCode(ctx context.Context, query, targetType
 	}
 	return string(raw), nil
 }
+
+// compactStepFailureOutput keeps failure diagnostics within maxChars without hiding
+// actual test failures, panics, timeouts, or data races behind verbose setup/migration logs.
+func compactStepFailureOutput(stepName, raw string, maxChars int) string {
+	if len(raw) <= maxChars || maxChars <= 0 {
+		return raw
+	}
+	if !strings.Contains(strings.ToLower(stepName), "test") {
+		return raw[:maxChars] + "\n... [truncated for compact context]"
+	}
+
+	lines := strings.Split(raw, "\n")
+	keep := make([]bool, len(lines))
+	matched := false
+	for i, line := range lines {
+		l := strings.TrimSpace(line)
+		isFailHeader := strings.HasPrefix(l, "--- FAIL:")
+		isHighSignal := isFailHeader ||
+			strings.HasPrefix(l, "FAIL\t") ||
+			strings.HasPrefix(l, "FAIL ") ||
+			l == "FAIL" ||
+			strings.Contains(l, "WARNING: DATA RACE") ||
+			strings.Contains(l, "panic:") ||
+			strings.Contains(l, "fatal error:") ||
+			strings.Contains(l, "SIGQUIT:") ||
+			strings.Contains(l, "test timed out") ||
+			strings.Contains(l, "idle timeout:") ||
+			(strings.HasPrefix(l, "goroutine ") && (strings.Contains(l, "semacquire") ||
+				strings.Contains(l, "Mutex") ||
+				strings.Contains(l, "chan ") ||
+				strings.Contains(l, "select") ||
+				strings.Contains(l, "deadlock")))
+
+		if isFailHeader {
+			matched = true
+			keep[i] = true
+			// In `go test -v`, assertion details can appear either immediately before or immediately after `--- FAIL:`.
+			for j := i - 1; j >= 0 && j >= i-12; j-- {
+				prev := strings.TrimSpace(lines[j])
+				if strings.HasPrefix(prev, "--- PASS:") || strings.HasPrefix(prev, "--- FAIL:") {
+					break
+				}
+				keep[j] = true
+				if strings.HasPrefix(prev, "=== RUN") {
+					break
+				}
+			}
+			for j := i + 1; j < len(lines) && j <= i+8; j++ {
+				next := strings.TrimSpace(lines[j])
+				if strings.HasPrefix(next, "=== RUN") || strings.HasPrefix(next, "--- PASS:") || strings.HasPrefix(next, "--- FAIL:") {
+					break
+				}
+				keep[j] = true
+			}
+		} else if isHighSignal {
+			matched = true
+			for j := i - 1; j <= i+8; j++ {
+				if j >= 0 && j < len(lines) {
+					keep[j] = true
+				}
+			}
+		}
+	}
+
+	if matched {
+		var out []string
+		for i, line := range lines {
+			if keep[i] {
+				out = append(out, line)
+			}
+		}
+		filtered := strings.Join(out, "\n")
+		if len(filtered) <= maxChars {
+			return "... [setup/passing logs omitted for compact context]\n" + filtered
+		}
+		return "... [earlier failure lines truncated for compact context]\n" + filtered[len(filtered)-maxChars:]
+	}
+
+	// Fallback: keep the tail (where Go prints test errors, timeouts, and FAIL summaries).
+	return "... [earlier output truncated for compact context]\n" + raw[len(raw)-maxChars:]
+}
+
+// runCmdWithIdleTimeout runs a command while streaming combined output and resetting an
+// inactivity watchdog on every chunk received. If the command stops producing output for
+// idleTimeout, it sends SIGQUIT (to trigger Go goroutine stack dumps) and then SIGKILL.
+func runCmdWithIdleTimeout(ctx context.Context, dir string, idleTimeout time.Duration, bin string, args ...string) ([]byte, bool, error) {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir = dir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	pr, pw := io.Pipe()
+	cmd.Stdout = pw
+	cmd.Stderr = pw
+
+	if err := cmd.Start(); err != nil {
+		_ = pr.Close()
+		_ = pw.Close()
+		return nil, false, err
+	}
+
+	var (
+		mu  sync.Mutex
+		buf bytes.Buffer
+	)
+	activityCh := make(chan struct{}, 1)
+	readDone := make(chan struct{})
+
+	go func() {
+		defer close(readDone)
+		tmp := make([]byte, 4096)
+		for {
+			n, err := pr.Read(tmp)
+			if n > 0 {
+				mu.Lock()
+				buf.Write(tmp[:n])
+				mu.Unlock()
+				select {
+				case activityCh <- struct{}{}:
+				default:
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+
+	waitDone := make(chan error, 1)
+	go func() {
+		err := cmd.Wait()
+		_ = pw.Close()
+		<-readDone
+		_ = pr.Close()
+		waitDone <- err
+	}()
+
+	timer := time.NewTimer(idleTimeout)
+	defer timer.Stop()
+
+	for {
+		select {
+		case err := <-waitDone:
+			mu.Lock()
+			out := append([]byte(nil), buf.Bytes()...)
+			mu.Unlock()
+			return out, false, err
+		case <-activityCh:
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(idleTimeout)
+		case <-timer.C:
+			pgid := cmd.Process.Pid
+			_ = syscall.Kill(-pgid, syscall.SIGQUIT)
+			select {
+			case <-waitDone:
+			case <-time.After(1500 * time.Millisecond):
+				_ = syscall.Kill(-pgid, syscall.SIGKILL)
+				<-waitDone
+			}
+			mu.Lock()
+			out := append([]byte(nil), buf.Bytes()...)
+			mu.Unlock()
+			return out, true, fmt.Errorf("idle timeout: test produced no output for %s (possible deadlock)", idleTimeout)
+		}
+	}
+}
+
+// listTestPackages returns all Go packages in dir that contain at least one test file,
+// falling back to []string{"."} if `go list` fails.
+func listTestPackages(ctx context.Context, dir string) []string {
+	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}", "./...")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return []string{"."}
+	}
+	var pkgs []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if p := strings.TrimSpace(line); p != "" {
+			pkgs = append(pkgs, p)
+		}
+	}
+	return pkgs
+}
+
+// ruleguardEnv returns os.Environ() augmented with a cached GOPATH shim pointing to
+// github.com/quasilyte/go-ruleguard/dsl from GOMODCACHE so `.clef/*.go` rules work
+// without requiring target repositories to add go-ruleguard/dsl to their go.mod.
+func ruleguardEnv() []string {
+	env := os.Environ()
+	modCacheOut, err := exec.Command("go", "env", "GOMODCACHE").Output()
+	if err != nil {
+		return env
+	}
+	modCache := strings.TrimSpace(string(modCacheOut))
+	if modCache == "" {
+		return env
+	}
+	matches, err := filepath.Glob(filepath.Join(modCache, "github.com", "quasilyte", "go-ruleguard", "dsl@*"))
+	if err != nil || len(matches) == 0 {
+		return env
+	}
+	dslSrc := matches[len(matches)-1]
+	cacheBase, err := os.UserCacheDir()
+	if err != nil || cacheBase == "" {
+		cacheBase = os.TempDir()
+	}
+	shimGopath := filepath.Join(cacheBase, "gojig", "ruleguard-gopath")
+	dslParent := filepath.Join(shimGopath, "src", "github.com", "quasilyte", "go-ruleguard")
+	dslLink := filepath.Join(dslParent, "dsl")
+	if err := os.MkdirAll(dslParent, 0o755); err != nil {
+		return env
+	}
+	if target, lerr := os.Readlink(dslLink); lerr != nil || target != dslSrc {
+		_ = os.Remove(dslLink)
+		if serr := os.Symlink(dslSrc, dslLink); serr != nil {
+			return env
+		}
+	}
+	// Compile dsl.a once into the shim GOPATH so go/importer.Default() can typecheck .clef/*.go rules
+	// without requiring target repositories to add go-ruleguard/dsl to their go.mod.
+	dslArchiveMatches, _ := filepath.Glob(filepath.Join(shimGopath, "pkg", "*", "github.com", "quasilyte", "go-ruleguard", "dsl.a"))
+	if len(dslArchiveMatches) == 0 {
+		installCmd := exec.Command("go", "install", "github.com/quasilyte/go-ruleguard/dsl")
+		installCmd.Env = append(os.Environ(), "GO111MODULE=off", "GOPATH="+shimGopath)
+		_ = installCmd.Run()
+	}
+
+	existingGopath := os.Getenv("GOPATH")
+	if existingGopath == "" {
+		if out, gerr := exec.Command("go", "env", "GOPATH").Output(); gerr == nil {
+			existingGopath = strings.TrimSpace(string(out))
+		}
+	}
+	newGopath := shimGopath
+	if existingGopath != "" {
+		newGopath = shimGopath + string(os.PathListSeparator) + existingGopath
+	}
+	out := make([]string, 0, len(env)+1)
+	replaced := false
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "GOPATH=") {
+			out = append(out, "GOPATH="+newGopath)
+			replaced = true
+		} else {
+			out = append(out, kv)
+		}
+	}
+	if !replaced {
+		out = append(out, "GOPATH="+newGopath)
+	}
+	return out
+}
+
 
 

@@ -54,6 +54,10 @@ func main() {
 	var docOutFlag string
 	var docModuleFlag string
 	var initFlag bool
+	var verifyFlag bool
+	var testRunFlag string
+	var coverageFlag bool
+	var coveragePkgFlag string
 	var auditFlag bool
 	var generateContractsFlag bool
 	var enforceContractRulesFlag bool
@@ -85,6 +89,10 @@ func main() {
 	flag.StringVar(&docOutFlag, "doc-out", "docs", "Output directory for Antora docs relative to workspace (default: 'docs'; preserves existing antora.yml)")
 	flag.StringVar(&docModuleFlag, "doc-module", "ROOT", "Antora module name for generated docs (default: 'ROOT'; use e.g. 'tech' to avoid touching existing ROOT docs)")
 	flag.BoolVar(&initFlag, "init", false, "Bootstrap gojig non-destructively in a new/legacy Go repo (0 LLM tokens): probe binaries, create .roo/mcp.json, set lint preset, generate .clef/repo-map.md")
+	flag.BoolVar(&verifyFlag, "verify", false, "Run Phase 3 deterministic verification ladder (0 LLM tokens): go build, go vet, ruleguard, and go test -v -race with idle watchdog")
+	flag.StringVar(&testRunFlag, "test-run", "", "Optional -run regex filter for go test during -verify (e.g. 'TestAdminHandlers')")
+	flag.BoolVar(&coverageFlag, "coverage", false, "Analyze Go statement coverage and top uncovered blocks (0 LLM tokens, skips generated.go)")
+	flag.StringVar(&coveragePkgFlag, "coverage-pkg", "./...", "Package pattern for -coverage (e.g. './billing/...' or './...')")
 	flag.BoolVar(&auditFlag, "audit", false, "Contracts, security & perf audit (0 LLM tokens): check OpenAPI route drift, SQL safety, hardcoded secrets, and benchmark regressions")
 	flag.BoolVar(&generateContractsFlag, "generate-contracts", false, "Contract-First codegen (0 LLM tokens): run oapi-codegen/go generate (OpenAPI) and sqlc generate (SQL)")
 	flag.BoolVar(&enforceContractRulesFlag, "enforce-contract-rules", false, "Used with -generate-contracts: write .clef/contract_first.go ruleguard rules forcing API/SQL edits through openapi.yaml and queries.sql")
@@ -138,12 +146,21 @@ func main() {
 			fmt.Fprintf(os.Stderr, "❌ Invalid DocAnswer JSON: %v\n", err)
 			os.Exit(1)
 		}
-		msg, err := agent.CommitDocSlice(targetWorkspace, ans, true)
+		msg, err := agent.CommitDocSlice(targetWorkspace, ans, false)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "❌ Doc commit error: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Print(msg)
+		files, rerr := agent.RenderAntoraDocsWithOptions(targetWorkspace, agent.AntoraRenderOptions{
+			OutDir:     docOutFlag,
+			ModuleName: docModuleFlag,
+		})
+		if rerr != nil {
+			fmt.Fprintf(os.Stderr, "❌ Antora render error: %v\n", rerr)
+			os.Exit(1)
+		}
+		fmt.Printf("   Antora files updated (%d in %s/modules/%s): %s\n", len(files), docOutFlag, docModuleFlag, strings.Join(files, ", "))
 		return
 	}
 	if docRenderFlag {
@@ -168,6 +185,27 @@ func main() {
 		fmt.Println(string(out))
 		return
 	}
+	if verifyFlag {
+		if testRunFlag != "" {
+			_ = os.Setenv("GOJIG_TEST_RUN", testRunFlag)
+		}
+		clean, report := agent.VerifyWorkspaceDeterministic(ctx, targetWorkspace)
+		fmt.Println(report)
+		if !clean {
+			os.Exit(1)
+		}
+		return
+	}
+	if coverageFlag {
+		rep, err := agent.AnalyzeCoverageReport(ctx, targetWorkspace, coveragePkgFlag)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Coverage analysis error: %v\n", err)
+			os.Exit(1)
+		}
+		out, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
 	if generateContractsFlag {
 		report, err := agent.GenerateContracts(ctx, targetWorkspace, enforceContractRulesFlag)
 		if err != nil {
@@ -179,7 +217,7 @@ func main() {
 		return
 	}
 	if auditFlag {
-		report, err := agent.RunPart3Audit(ctx, targetWorkspace)
+		report, err := agent.RunContractsAudit(ctx, targetWorkspace)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "❌ Contracts/security audit error: %v\n", err)
 			os.Exit(1)
@@ -403,7 +441,7 @@ func main() {
 				return agent.CommitDocSlice(targetWorkspace, ans, renderAntora)
 			},
 			AuditContractsFn: func(ctx context.Context) (string, error) {
-				report, err := agent.RunPart3Audit(ctx, targetWorkspace)
+				report, err := agent.RunContractsAudit(ctx, targetWorkspace)
 				if err != nil {
 					return "", err
 				}
@@ -436,7 +474,8 @@ func main() {
 			},
 		}
 		server := mcp.NewServerWithHandlers(targetWorkspace, handlers)
-		if err := server.ServeStdio(ctx, os.Stdin, realStdout); err != nil {
+		// MCP stdio servers are long-lived IDE processes; never bind them to the 5-minute CLI timeout.
+		if err := server.ServeStdio(context.Background(), os.Stdin, realStdout); err != nil {
 			fmt.Fprintf(os.Stderr, "MCP server error: %v\n", err)
 		}
 		fmt.Fprint(os.Stderr, metrics.DefaultTracker.FormatSummary())
@@ -516,7 +555,7 @@ func printCLIUsage() {
 	}{
 		{
 			title: "Core & MCP Server",
-			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "human", "vanilla"},
+			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "human", "vanilla"},
 		},
 		{
 			title: "Live Introspection & Visual Docs (0 LLM tokens)",

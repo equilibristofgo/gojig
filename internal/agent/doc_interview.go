@@ -186,9 +186,18 @@ func ScanWorkspaceDocSlices(workspaceDir string) ([]DocSlice, error) {
 		if !strings.HasSuffix(d.Name(), ".go") {
 			return nil
 		}
-		// Skip build-tag-only tool dependency files (e.g. tools.go with //go:build tools).
-		if d.Name() == "tools.go" {
-			if raw, rerr := os.ReadFile(path); rerr == nil && strings.Contains(string(raw), "//go:build tools") {
+		// Skip build-tag-only tool dependency files (e.g. tools.go with //go:build tools)
+		// and standard Go code-generated files (`// Code generated ... DO NOT EDIT.`) so
+		// living-docs interviews focus on hand-written domain code rather than 10k-line OpenAPI/AsyncAPI stubs.
+		if raw, rerr := os.ReadFile(path); rerr == nil {
+			head := string(raw)
+			if len(head) > 512 {
+				head = head[:512]
+			}
+			if d.Name() == "tools.go" && strings.Contains(head, "//go:build tools") {
+				return nil
+			}
+			if strings.Contains(head, "Code generated") && strings.Contains(head, "DO NOT EDIT") {
 				return nil
 			}
 		}

@@ -58,7 +58,7 @@ func NewQwenCoderClient(endpoint, model string) *QwenCoderClient {
 		endpoint: endpoint,
 		model:    model,
 		httpClient: &http.Client{
-			Timeout: 120 * time.Second,
+			Timeout: 240 * time.Second,
 		},
 	}
 }
@@ -66,6 +66,13 @@ func NewQwenCoderClient(endpoint, model string) *QwenCoderClient {
 // GenerateCode sends a prompt to Qwen Coder and returns the generated code
 func (q *QwenCoderClient) GenerateCode(systemPrompt, userPrompt string) (string, error) {
 	start := time.Now()
+	maxTokens := 4096
+	if rawMax := strings.TrimSpace(os.Getenv("SLM_MAX_TOKENS")); rawMax != "" {
+		var parsed int
+		if _, err := fmt.Sscanf(rawMax, "%d", &parsed); err == nil && parsed > 0 {
+			maxTokens = parsed
+		}
+	}
 	reqBody := ChatCompletionRequest{
 		Model: q.model,
 		Messages: []ChatMessage{
@@ -73,9 +80,10 @@ func (q *QwenCoderClient) GenerateCode(systemPrompt, userPrompt string) (string,
 			{Role: "user", Content: userPrompt},
 		},
 		Temperature: 0.1,
-		MaxTokens:   4096,
+		MaxTokens:   maxTokens,
 	}
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("SLM_DISABLE_THINKING"))); v == "1" || v == "true" || v == "yes" {
+	// Disable thinking by default for fast deterministic code patching unless SLM_ENABLE_THINKING=1.
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("SLM_ENABLE_THINKING"))); v != "1" && v != "true" && v != "yes" {
 		reqBody.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
 	}
 

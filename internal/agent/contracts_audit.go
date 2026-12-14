@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// Part3AuditFinding represents a deterministic issue found by Part 3 guardrails (0 LLM tokens).
-type Part3AuditFinding struct {
+// AuditFinding represents a deterministic issue found by contract, DB, security, or perf guardrails (0 LLM tokens).
+type AuditFinding struct {
 	Category string `json:"category"` // openapi, database, security, performance
 	Severity string `json:"severity"` // error, warning, info
 	File     string `json:"file,omitempty"`
@@ -26,8 +26,8 @@ type Part3AuditFinding struct {
 	Message  string `json:"message"`
 }
 
-// Part3AuditReport aggregates OpenAPI, AsyncAPI/MQTT, Database, Security, and Perf checks for a workspace.
-type Part3AuditReport struct {
+// AuditReport aggregates OpenAPI, AsyncAPI/MQTT, Database, Security, and Perf checks for a workspace.
+type AuditReport struct {
 	WorkspaceDir   string              `json:"workspace_dir"`
 	OpenAPISpec    string              `json:"openapi_spec,omitempty"`
 	AsyncAPISpec   string              `json:"asyncapi_spec,omitempty"`
@@ -36,16 +36,16 @@ type Part3AuditReport struct {
 	SecretFindings int                 `json:"secret_findings"`
 	BenchBaseline  bool                `json:"bench_baseline_present"`
 	Passed         bool                `json:"passed"`
-	Findings       []Part3AuditFinding `json:"findings,omitempty"`
+	Findings       []AuditFinding `json:"findings,omitempty"`
 }
 
-// RunPart3Audit executes all deterministic delivery guardrails (OpenAPI, AsyncAPI/MQTT, DB, Security, Perf) at 0 LLM tokens.
-func RunPart3Audit(ctx context.Context, workspaceDir string) (Part3AuditReport, error) {
+// RunContractsAudit executes all deterministic delivery guardrails (OpenAPI, AsyncAPI/MQTT, DB, Security, Perf) at 0 LLM tokens.
+func RunContractsAudit(ctx context.Context, workspaceDir string) (AuditReport, error) {
 	absRoot, err := filepath.Abs(workspaceDir)
 	if err != nil {
-		return Part3AuditReport{}, err
+		return AuditReport{}, err
 	}
-	report := Part3AuditReport{
+	report := AuditReport{
 		WorkspaceDir: absRoot,
 		Passed:       true,
 	}
@@ -78,6 +78,9 @@ func RunPart3Audit(ctx context.Context, workspaceDir string) (Part3AuditReport, 
 		report.Findings = append(report.Findings, perfFindings...)
 	}
 
+	// 4. Filter out findings explicitly suppressed via inline `// gojig:ignore <rule>` directives
+	report.Findings = filterSuppressedAuditFindings(absRoot, report.Findings)
+
 	for _, f := range report.Findings {
 		if f.Severity == "error" {
 			report.Passed = false
@@ -88,11 +91,12 @@ func RunPart3Audit(ctx context.Context, workspaceDir string) (Part3AuditReport, 
 }
 
 // CheckOpenAPIContracts locates an OpenAPI 3.x spec and checks for structural validity and HTTP route drift.
-func CheckOpenAPIContracts(absRoot string) (string, []Part3AuditFinding) {
+func CheckOpenAPIContracts(absRoot string) (string, []AuditFinding) {
 	candidates := []string{
 		"openapi.yaml", "openapi.yml", "openapi.json",
 		filepath.Join("api", "openapi.yaml"), filepath.Join("api", "openapi.yml"),
 		filepath.Join("docs", "openapi.yaml"),
+		filepath.Join("..", "docs", "openapi.yaml"), filepath.Join("..", "docs", "openapi.yml"),
 	}
 	var specRel string
 	var raw []byte
@@ -108,10 +112,10 @@ func CheckOpenAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 		return "", nil
 	}
 
-	var findings []Part3AuditFinding
+	var findings []AuditFinding
 	text := string(raw)
 	if !strings.Contains(text, "openapi:") && !strings.Contains(text, `"openapi"`) {
-		findings = append(findings, Part3AuditFinding{
+		findings = append(findings, AuditFinding{
 			Category: "openapi",
 			Severity: "error",
 			File:     specRel,
@@ -120,7 +124,7 @@ func CheckOpenAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 		})
 	}
 	if !strings.Contains(text, "paths:") && !strings.Contains(text, `"paths"`) {
-		findings = append(findings, Part3AuditFinding{
+		findings = append(findings, AuditFinding{
 			Category: "openapi",
 			Severity: "error",
 			File:     specRel,
@@ -146,7 +150,7 @@ func CheckOpenAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 					}
 					trimmedPath := strings.TrimSuffix(path, "/")
 					if trimmedPath != "" && !strings.Contains(text, trimmedPath) {
-						findings = append(findings, Part3AuditFinding{
+						findings = append(findings, AuditFinding{
 							Category: "openapi",
 							Severity: "warning",
 							File:     specRel,
@@ -164,10 +168,11 @@ func CheckOpenAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 
 // CheckAsyncAPIContracts locates an AsyncAPI 2.x/3.x spec (e.g. MQTT channels) and cross-checks
 // literal Publish/Subscribe topics found in Go AST calls to catch topic drift at 0 LLM tokens.
-func CheckAsyncAPIContracts(absRoot string) (string, []Part3AuditFinding) {
+func CheckAsyncAPIContracts(absRoot string) (string, []AuditFinding) {
 	candidates := []string{
 		"asyncapi.yaml", "asyncapi.yml", "asyncapi.json",
 		filepath.Join("api", "asyncapi.yaml"), filepath.Join("docs", "asyncapi.yaml"),
+		filepath.Join("..", "docs", "asyncapi.yaml"), filepath.Join("..", "docs", "asyncapi.yml"),
 	}
 	var specRel string
 	var raw []byte
@@ -182,10 +187,10 @@ func CheckAsyncAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 		return "", nil
 	}
 
-	var findings []Part3AuditFinding
+	var findings []AuditFinding
 	text := string(raw)
 	if !strings.Contains(text, "asyncapi:") && !strings.Contains(text, `"asyncapi"`) {
-		findings = append(findings, Part3AuditFinding{
+		findings = append(findings, AuditFinding{
 			Category: "asyncapi",
 			Severity: "error",
 			File:     specRel,
@@ -194,7 +199,7 @@ func CheckAsyncAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 		})
 	}
 	if !strings.Contains(text, "channels:") && !strings.Contains(text, `"channels"`) {
-		findings = append(findings, Part3AuditFinding{
+		findings = append(findings, AuditFinding{
 			Category: "asyncapi",
 			Severity: "error",
 			File:     specRel,
@@ -240,7 +245,7 @@ func CheckAsyncAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 			}
 			topic := strings.Trim(lit.Value, "\"`")
 			if topic != "" && !strings.Contains(text, topic) {
-				findings = append(findings, Part3AuditFinding{
+				findings = append(findings, AuditFinding{
 					Category: "asyncapi",
 					Severity: "warning",
 					File:     rel,
@@ -260,8 +265,8 @@ func CheckAsyncAPIContracts(absRoot string) (string, []Part3AuditFinding) {
 var selectStarRe = regexp.MustCompile(`(?i)\bSELECT\s+\*\s+FROM\b`)
 
 // CheckDatabaseSafety statically audits SQL files and Go database/sql calls for injection, SELECT *, and missing rows.Close().
-func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []Part3AuditFinding) {
-	var findings []Part3AuditFinding
+func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []AuditFinding) {
+	var findings []AuditFinding
 	usesSQL := false
 	sqlCount := 0
 	fset := token.NewFileSet()
@@ -286,7 +291,7 @@ func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []Part
 			if raw, err := os.ReadFile(path); err == nil {
 				for idx, line := range strings.Split(string(raw), "\n") {
 					if selectStarRe.MatchString(line) {
-						findings = append(findings, Part3AuditFinding{
+						findings = append(findings, AuditFinding{
 							Category: "database",
 							Severity: "warning",
 							File:     rel,
@@ -340,37 +345,43 @@ func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []Part
 					}
 					m := sel.Sel.Name
 					if m == "Query" || m == "QueryContext" || m == "QueryRow" || m == "QueryRowContext" || m == "Exec" || m == "ExecContext" {
-						if m == "Query" || m == "QueryContext" {
-							hasQueryCall = true
-							queryLine = fset.Position(x.Pos()).Line
-						}
 						queryArgIdx := 0
 						if strings.HasSuffix(m, "Context") {
 							queryArgIdx = 1
 						}
-						if queryArgIdx < len(x.Args) {
-							arg := x.Args[queryArgIdx]
-							argStr := exprString(arg)
-							if selectStarRe.MatchString(argStr) {
-								findings = append(findings, Part3AuditFinding{
-									Category: "database",
-									Severity: "warning",
-									File:     rel,
-									Line:     fset.Position(arg.Pos()).Line,
-									Rule:     "sql_no_select_star",
-									Message:  fmt.Sprintf("Avoid 'SELECT *' in %s call; select explicit columns", m),
-								})
-							}
-							if isDynamicSQLQuery(arg) {
-								findings = append(findings, Part3AuditFinding{
-									Category: "database",
-									Severity: "error",
-									File:     rel,
-									Line:     fset.Position(arg.Pos()).Line,
-									Rule:     "sql_injection_risk",
-									Message:  fmt.Sprintf("Dynamic string concatenation/fmt.Sprintf in %s; use parameterized placeholders ($1 / ?)", m),
-								})
-							}
+						// Require a SQL query argument so 0-arg helpers like net/url.URL.Query() are never mistaken for database/sql.
+						if queryArgIdx >= len(x.Args) {
+							return true
+						}
+						if m == "Query" || m == "QueryContext" {
+							hasQueryCall = true
+							queryLine = fset.Position(x.Pos()).Line
+						}
+						arg := x.Args[queryArgIdx]
+						argStr := exprString(arg)
+						if selectStarRe.MatchString(argStr) {
+							findings = append(findings, AuditFinding{
+								Category: "database",
+								Severity: "warning",
+								File:     rel,
+								Line:     fset.Position(arg.Pos()).Line,
+								Rule:     "sql_no_select_star",
+								Message:  fmt.Sprintf("Avoid 'SELECT *' in %s call; select explicit columns", m),
+							})
+						}
+						if isDynamicSQLQuery(arg) {
+							findings = append(findings, AuditFinding{
+								Category: "database",
+								Severity: "error",
+								File:     rel,
+								Line:     fset.Position(arg.Pos()).Line,
+								Rule:     "sql_injection_risk",
+								Message:  fmt.Sprintf("Dynamic string concatenation/fmt.Sprintf in %s; use parameterized placeholders ($1 / ?)", m),
+							})
+						}
+					} else if m == "Close" {
+						if id, ok := sel.X.(*ast.Ident); ok && strings.Contains(strings.ToLower(id.Name), "rows") {
+							hasDeferClose = true
 						}
 					}
 				}
@@ -378,7 +389,7 @@ func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []Part
 			})
 
 			if hasQueryCall && !hasDeferClose {
-				findings = append(findings, Part3AuditFinding{
+				findings = append(findings, AuditFinding{
 					Category: "database",
 					Severity: "error",
 					File:     rel,
@@ -399,7 +410,7 @@ func CheckDatabaseSafety(ctx context.Context, absRoot string) (bool, int, []Part
 			cmd := exec.CommandContext(vetCtx, "sqlc", "vet")
 			cmd.Dir = absRoot
 			if out, err := cmd.CombinedOutput(); err != nil {
-				findings = append(findings, Part3AuditFinding{
+				findings = append(findings, AuditFinding{
 					Category: "database",
 					Severity: "error",
 					File:     "sqlc.yaml",
@@ -440,8 +451,8 @@ var secretPatterns = []secretPattern{
 }
 
 // ScanWorkspaceSecrets performs a zero-token deterministic scan for hardcoded secrets across source/config files.
-func ScanWorkspaceSecrets(absRoot string) []Part3AuditFinding {
-	var findings []Part3AuditFinding
+func ScanWorkspaceSecrets(absRoot string) []AuditFinding {
+	var findings []AuditFinding
 	_ = filepath.WalkDir(absRoot, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil
@@ -475,7 +486,7 @@ func ScanWorkspaceSecrets(absRoot string) []Part3AuditFinding {
 		for lineNum, line := range strings.Split(string(raw), "\n") {
 			for _, sp := range secretPatterns {
 				if sp.re.MatchString(line) {
-					findings = append(findings, Part3AuditFinding{
+					findings = append(findings, AuditFinding{
 						Category: "security",
 						Severity: "error",
 						File:     rel,
@@ -517,7 +528,7 @@ func ParseBenchOutput(raw string) map[string]benchSample {
 }
 
 // CompareBenchSamples compares current benchmark output against baseline and flags regressions above thresholdPct.
-func CompareBenchSamples(baseline, current map[string]benchSample, thresholdPct float64) []Part3AuditFinding {
+func CompareBenchSamples(baseline, current map[string]benchSample, thresholdPct float64) []AuditFinding {
 	var names []string
 	for k := range current {
 		if _, ok := baseline[k]; ok {
@@ -526,14 +537,14 @@ func CompareBenchSamples(baseline, current map[string]benchSample, thresholdPct 
 	}
 	sort.Strings(names)
 
-	var findings []Part3AuditFinding
+	var findings []AuditFinding
 	for _, name := range names {
 		b := baseline[name]
 		c := current[name]
 		if b.NsPerOp > 0 {
 			deltaPct := ((c.NsPerOp - b.NsPerOp) / b.NsPerOp) * 100.0
 			if deltaPct > thresholdPct {
-				findings = append(findings, Part3AuditFinding{
+				findings = append(findings, AuditFinding{
 					Category: "performance",
 					Severity: "warning",
 					Rule:     "bench_latency_regression",
@@ -544,7 +555,7 @@ func CompareBenchSamples(baseline, current map[string]benchSample, thresholdPct 
 		if b.AllocsPerOp > 0 {
 			deltaPct := ((c.AllocsPerOp - b.AllocsPerOp) / b.AllocsPerOp) * 100.0
 			if deltaPct > thresholdPct {
-				findings = append(findings, Part3AuditFinding{
+				findings = append(findings, AuditFinding{
 					Category: "performance",
 					Severity: "warning",
 					Rule:     "bench_alloc_regression",
@@ -557,7 +568,7 @@ func CompareBenchSamples(baseline, current map[string]benchSample, thresholdPct 
 }
 
 // CheckBenchRegression runs short benchmarks and compares against .clef/bench_baseline.txt.
-func CheckBenchRegression(ctx context.Context, absRoot string, thresholdPct float64) []Part3AuditFinding {
+func CheckBenchRegression(ctx context.Context, absRoot string, thresholdPct float64) []AuditFinding {
 	baseRaw, err := os.ReadFile(filepath.Join(absRoot, ".clef", "bench_baseline.txt"))
 	if err != nil {
 		return nil
@@ -577,4 +588,66 @@ func CheckBenchRegression(ctx context.Context, absRoot string, thresholdPct floa
 	}
 	current := ParseBenchOutput(string(out))
 	return CompareBenchSamples(baseline, current, thresholdPct)
+}
+
+var gojigIgnoreRe = regexp.MustCompile(`//\s*gojig:ignore\s+([a-zA-Z0-9_,\-\s]+)`)
+
+// filterSuppressedAuditFindings removes findings explicitly suppressed via an inline
+// `// gojig:ignore <rule1,rule2> -- <reason>` comment on the finding's line or the line directly above it.
+func filterSuppressedAuditFindings(absRoot string, findings []AuditFinding) []AuditFinding {
+	if len(findings) == 0 {
+		return findings
+	}
+	fileLines := map[string][]string{}
+	loadLines := func(rel string) []string {
+		if lines, ok := fileLines[rel]; ok {
+			return lines
+		}
+		raw, err := os.ReadFile(filepath.Join(absRoot, filepath.FromSlash(rel)))
+		if err != nil {
+			fileLines[rel] = nil
+			return nil
+		}
+		lines := strings.Split(string(raw), "\n")
+		fileLines[rel] = lines
+		return lines
+	}
+
+	lineIgnoresRule := func(lineText, rule string) bool {
+		m := gojigIgnoreRe.FindStringSubmatch(lineText)
+		if len(m) < 2 {
+			return false
+		}
+		rulesPart := m[1]
+		if idx := strings.Index(rulesPart, "--"); idx >= 0 {
+			rulesPart = rulesPart[:idx]
+		}
+		for _, tok := range strings.FieldsFunc(rulesPart, func(r rune) bool {
+			return r == ',' || r == ' ' || r == '\t'
+		}) {
+			if tok == rule || tok == "all" {
+				return true
+			}
+		}
+		return false
+	}
+
+	kept := make([]AuditFinding, 0, len(findings))
+	for _, f := range findings {
+		if f.File != "" && f.Line > 0 {
+			lines := loadLines(f.File)
+			suppressed := false
+			for _, idx := range []int{f.Line - 1, f.Line - 2} {
+				if idx >= 0 && idx < len(lines) && lineIgnoresRule(lines[idx], f.Rule) {
+					suppressed = true
+					break
+				}
+			}
+			if suppressed {
+				continue
+			}
+		}
+		kept = append(kept, f)
+	}
+	return kept
 }
