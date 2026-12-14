@@ -68,6 +68,7 @@ type WorkflowHandlers struct {
 	DocCommitSliceFn    func(ctx context.Context, answerJSON string, renderAntora bool) (string, error)
 	DocAutoFn           func(ctx context.Context, outDir, moduleName string) (string, error)
 	AnalyzeCoverageFn   func(ctx context.Context, pkgPattern string) (string, error)
+	SQLTraceFn          func(ctx context.Context, upstream, pkgPattern, testRun, outPath string) (string, error)
 	AuditContractsFn    func(ctx context.Context) (string, error)
 	GenerateContractsFn func(ctx context.Context, enforceRules bool) (string, error)
 	InitWorkspaceFn     func(ctx context.Context) (string, error)
@@ -113,6 +114,7 @@ func phaseToolAllowlist(phase string) map[string]bool {
 			"go_set_phase":            true,
 			"go_verify_and_autofix":   true,
 			"go_analyze_coverage":     true,
+			"go_sql_trace":            true,
 			"go_search_relative_code": true,
 			"go_debug_snapshot":       true,
 			"go_add_style_rule":       true,
@@ -664,6 +666,31 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				},
 			},
 			{
+				"name":        "go_sql_trace",
+				"description": "[DB E2E Debug Proxy: 0 Tokens] Starts an ephemeral transparent PostgreSQL v3 wire proxy, rewrites DATABASE_URL, runs target Go test(s), and returns exact SQL queries, bound params, SQLSTATE/constraint errors, N+1 patterns, slow queries, and uncommitted transactions.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"upstream": map[string]interface{}{
+							"type":        "string",
+							"description": "Upstream Postgres host:port (defaults to host:port from DATABASE_URL or 127.0.0.1:5432).",
+						},
+						"pkg": map[string]interface{}{
+							"type":        "string",
+							"description": "Go package pattern to test (default: './...').",
+						},
+						"test_run": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional -run regex filter for go test (e.g. 'TestReceiveReturn').",
+						},
+						"out_path": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional JSONL output path to persist captured SQL events.",
+						},
+					},
+				},
+			},
+			{
 				"name":        "go_audit_contracts",
 				"description": "[Contracts, Security & Perf Audit: Read-Only, 0 Tokens] Audits OpenAPI 3.x route drift, database/sql injection & rows.Close() safety, hardcoded secrets, and benchmark regressions.",
 				"inputSchema": map[string]interface{}{
@@ -966,6 +993,17 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			} else {
 				pkg, _ := params.Arguments["pkg"].(string)
 				output, err = s.handlers.AnalyzeCoverageFn(toolCtx, pkg)
+			}
+
+		case "go_sql_trace":
+			if s.handlers.SQLTraceFn == nil {
+				err = fmt.Errorf("go_sql_trace handler not configured")
+			} else {
+				upstream, _ := params.Arguments["upstream"].(string)
+				pkg, _ := params.Arguments["pkg"].(string)
+				testRun, _ := params.Arguments["test_run"].(string)
+				outPath, _ := params.Arguments["out_path"].(string)
+				output, err = s.handlers.SQLTraceFn(toolCtx, upstream, pkg, testRun, outPath)
 			}
 
 		case "go_audit_contracts":

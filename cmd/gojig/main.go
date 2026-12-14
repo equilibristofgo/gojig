@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/equilibristofgo/gojig/internal/agent"
@@ -16,6 +18,7 @@ import (
 	"github.com/equilibristofgo/gojig/internal/mcp"
 	"github.com/equilibristofgo/gojig/internal/metrics"
 	"github.com/equilibristofgo/gojig/internal/slm"
+	"github.com/equilibristofgo/gojig/internal/sqltrace"
 )
 
 func main() {
@@ -65,6 +68,11 @@ func main() {
 	var enforceContractRulesFlag bool
 	var preparePRFlag bool
 	var prTitleFlag string
+	var sqlProxyFlag bool
+	var sqlTraceFlag bool
+	var sqlUpstreamFlag string
+	var sqlListenFlag string
+	var sqlOutFlag string
 	flag.StringVar(&goalFlag, "goal", "", "Goal or feature instruction for the agent (also used as symbol query with -inspect-pkg)")
 	flag.StringVar(&workspaceFlag, "workspace", "", "Path to the target Go workspace (default: current working directory)")
 	flag.StringVar(&discoverFlag, "discover", "", "Level 1 discovery: search vetted Go libraries (Stdlib, Awesome-Go, GitHub, GitLab) with license checks")
@@ -102,6 +110,11 @@ func main() {
 	flag.BoolVar(&enforceContractRulesFlag, "enforce-contract-rules", false, "Used with -generate-contracts: write .clef/contract_first.go ruleguard rules forcing API/SQL edits through openapi.yaml and queries.sql")
 	flag.BoolVar(&preparePRFlag, "prepare-pr", false, "Verified PR draft (0 LLM tokens): run go vet, go test -race, secret scan, and living-docs freshness gate (never auto-pushes)")
 	flag.StringVar(&prTitleFlag, "pr-title", "", "Optional conventional PR title used with -prepare-pr")
+	flag.BoolVar(&sqlProxyFlag, "sql-proxy", false, "Run transparent Postgres v3 wire debug proxy (daemon mode for E2E/Playwright; Ctrl-C prints SQL analysis)")
+	flag.BoolVar(&sqlTraceFlag, "sql-trace", false, "One-shot DB E2E tracer (0 LLM tokens): start ephemeral Postgres v3 proxy, rewrite DATABASE_URL, run go test, and print SQL/N+1/error analysis")
+	flag.StringVar(&sqlUpstreamFlag, "sql-upstream", "", "Upstream Postgres host:port for -sql-proxy / -sql-trace (default: from DATABASE_URL or 127.0.0.1:5432)")
+	flag.StringVar(&sqlListenFlag, "sql-listen", "127.0.0.1:15432", "Listen address for -sql-proxy daemon mode")
+	flag.StringVar(&sqlOutFlag, "sql-out", "", "Optional JSONL output file path for captured SQL events (-sql-proxy / -sql-trace)")
 
 	flag.Usage = printCLIUsage
 	flag.Parse()
@@ -121,6 +134,45 @@ func main() {
 	}
 
 	// Fast zero-LLM CLI subcommands (do not require gopls or LLM server)
+	if sqlProxyFlag {
+		upstream := sqlUpstreamFlag
+		if upstream == "" {
+			if raw := strings.TrimSpace(os.Getenv("DATABASE_URL")); raw != "" {
+				if _, parsedUp, uerr := sqltrace.RewriteDatabaseURL(raw, sqlListenFlag); uerr == nil {
+					upstream = parsedUp
+				}
+			}
+		}
+		if upstream == "" {
+			upstream = "127.0.0.1:5432"
+		}
+		proxy, perr := sqltrace.StartProxy(sqlListenFlag, upstream, sqlOutFlag)
+		if perr != nil {
+			fmt.Fprintf(os.Stderr, "❌ SQL proxy error: %v\n", perr)
+			os.Exit(1)
+		}
+		fmt.Printf("🗄️ [SQL PROXY] Listening on %s -> %s (press Ctrl-C to stop and print summary)\n", proxy.Addr(), upstream)
+		sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		_ = proxy.ServeUntilContext(sigCtx)
+		analysis := sqltrace.AnalyzeEvents(proxy.Events(), 100.0, 5)
+		fmt.Print("\n" + analysis.FormatCompact())
+		return
+	}
+	if sqlTraceFlag {
+		report, terr := sqltrace.RunTestWithSQLTrace(ctx, targetWorkspace, sqlUpstreamFlag, coveragePkgFlag, testRunFlag, sqlOutFlag)
+		if terr != nil {
+			fmt.Fprintf(os.Stderr, "❌ SQL trace error: %v\n", terr)
+			os.Exit(1)
+		}
+		fmt.Print(report.Analysis.FormatCompact())
+		out, _ := json.MarshalIndent(report, "", "  ")
+		fmt.Println(string(out))
+		if !report.TestPassed {
+			os.Exit(1)
+		}
+		return
+	}
 	if docNextFlag {
 		report, err := agent.NextDocSlice(targetWorkspace)
 		if err != nil {
@@ -520,6 +572,14 @@ func main() {
 				b, err := json.MarshalIndent(report, "", "  ")
 				return string(b), err
 			},
+			SQLTraceFn: func(ctx context.Context, upstream, pkgPattern, testRun, outPath string) (string, error) {
+				report, err := sqltrace.RunTestWithSQLTrace(ctx, targetWorkspace, upstream, pkgPattern, testRun, outPath)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return report.Analysis.FormatCompact() + "\n" + string(b), err
+			},
 		}
 		server := mcp.NewServerWithHandlers(targetWorkspace, handlers)
 		// MCP stdio servers are long-lived IDE processes; never bind them to the 5-minute CLI timeout.
@@ -612,6 +672,10 @@ func printCLIUsage() {
 		{
 			title: "Contracts, Security & PR Delivery (0 LLM tokens)",
 			names: []string{"audit", "generate-contracts", "enforce-contract-rules", "prepare-pr", "pr-title"},
+		},
+		{
+			title: "DB E2E SQL Wire Debug Proxy (0 LLM tokens)",
+			names: []string{"sql-proxy", "sql-trace", "sql-upstream", "sql-listen", "sql-out"},
 		},
 		{
 			title: "Style Harness & Legacy Repositories (0 LLM tokens)",
