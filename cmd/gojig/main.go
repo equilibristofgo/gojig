@@ -50,9 +50,11 @@ func main() {
 	var explainOutFlag string
 	var docNextFlag bool
 	var docCommitFlag string
+	var docAutoFlag bool
 	var docRenderFlag bool
 	var docOutFlag string
 	var docModuleFlag string
+	var autoCommitFlag bool
 	var initFlag bool
 	var verifyFlag bool
 	var testRunFlag string
@@ -85,9 +87,11 @@ func main() {
 	flag.StringVar(&explainOutFlag, "explain-out", "", "Write -explain output directly to a file path (e.g. docs/harness.html or docs/harness.md)")
 	flag.BoolVar(&docNextFlag, "doc-next", false, "Living docs interview (0 LLM tokens): output the next missing/stale package slice and AST-driven questions as JSON")
 	flag.StringVar(&docCommitFlag, "doc-commit", "", "Living docs interview: validate and commit a DocAnswer JSON string (or @path/to/answer.json) and render Antora .adoc docs")
+	flag.BoolVar(&docAutoFlag, "doc-auto", false, "Living docs batch generator: document all missing/stale packages via SLM_ENDPOINT (JSON-constrained + dead-symbol self-heal) and render Antora .adoc docs")
 	flag.BoolVar(&docRenderFlag, "doc-render", false, "Living docs (0 LLM tokens): regenerate Antora AsciiDoc partials, glossary, nav, and index from live AST + .clef/doc_state.json")
 	flag.StringVar(&docOutFlag, "doc-out", "docs", "Output directory for Antora docs relative to workspace (default: 'docs'; preserves existing antora.yml)")
 	flag.StringVar(&docModuleFlag, "doc-module", "ROOT", "Antora module name for generated docs (default: 'ROOT'; use e.g. 'tech' to avoid touching existing ROOT docs)")
+	flag.BoolVar(&autoCommitFlag, "auto-commit", false, "Automatically create a git commit when an agent goal passes Phase 3 verification (default: false, keeps edits in working tree)")
 	flag.BoolVar(&initFlag, "init", false, "Bootstrap gojig non-destructively in a new/legacy Go repo (0 LLM tokens): probe binaries, create .roo/mcp.json, set lint preset, generate .clef/repo-map.md")
 	flag.BoolVar(&verifyFlag, "verify", false, "Run Phase 3 deterministic verification ladder (0 LLM tokens): go build, go vet, ruleguard, and go test -v -race with idle watchdog")
 	flag.StringVar(&testRunFlag, "test-run", "", "Optional -run regex filter for go test during -verify (e.g. 'TestAdminHandlers')")
@@ -161,6 +165,19 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("   Antora files updated (%d in %s/modules/%s): %s\n", len(files), docOutFlag, docModuleFlag, strings.Join(files, ", "))
+		return
+	}
+	if docAutoFlag {
+		summary, err := agent.AutoDocumentWorkspace(targetWorkspace, agent.AutoDocOptions{
+			OutDir:     docOutFlag,
+			ModuleName: docModuleFlag,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "❌ Doc auto error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("✅ [DOC-AUTO] Documented %d/%d package(s) in %.1fs and rendered %d Antora file(s) in %s/modules/%s\n",
+			summary.DocumentedCount, summary.TotalSlices, summary.Elapsed.Seconds(), len(summary.RenderedFiles), docOutFlag, docModuleFlag)
 		return
 	}
 	if docRenderFlag {
@@ -369,6 +386,9 @@ func main() {
 	orchestrator := agent.NewOrchestrator(lspClient, decisionClient, slmClient, targetWorkspace)
 	if humanFlag {
 		orchestrator.SetHumanMode(true)
+	}
+	if autoCommitFlag {
+		orchestrator.SetAutoCommit(true)
 	}
 	if traceFileFlag != "" {
 		orchestrator.SetTracePath(traceFileFlag)

@@ -61,6 +61,7 @@ type Orchestrator struct {
 	lastPlan       *ImpactPlan
 	currentTx      *Transaction
 	humanMode      bool
+	autoCommit     bool
 	tracePath      string
 	ruleMode       RuleInjectionMode
 	lastReceipt    *VerificationReceipt
@@ -83,6 +84,10 @@ func NewOrchestrator(
 
 func (o *Orchestrator) SetHumanMode(enabled bool) {
 	o.humanMode = enabled
+}
+
+func (o *Orchestrator) SetAutoCommit(enabled bool) {
+	o.autoCommit = enabled
 }
 
 func (o *Orchestrator) SetTracePath(path string) {
@@ -806,6 +811,14 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 		lintPkgs := PackagePatternsForFiles(o.workspaceDir, filesToCheck)
 		lintPassed, lintReport := RunGolangciLintForPackages(ctx, o.workspaceDir, lintPkgs)
 		if !lintPassed {
+			if scopedReport := filterLintReportForFiles(lintReport, filesToCheck); scopedReport == "" {
+				fmt.Printf("ℹ️ [STYLE HARNESS] Skipping pre-existing lint in untouched sibling file(s).\n")
+				lintPassed = true
+			} else {
+				lintReport = scopedReport
+			}
+		}
+		if !lintPassed {
 			receipt.Record("golangci_lint", "golangci-lint", ReceiptHealed, "repaired style/ruleguard")
 			fmt.Printf("🎨 [STYLE HARNESS] Detected style/ruleguard violation:\n%s\n", lintReport)
 			lastErrorReport = fmt.Sprintf("golangci-lint style violations in round %d:\n%s", round, lintReport)
@@ -1009,7 +1022,11 @@ func (o *Orchestrator) VerifyAndAutofix(ctx context.Context, plan *ImpactPlan) (
 			fmt.Println("🎉 [TDD SUCCESS] All compiler diagnostics clean, go vet clean, tests passed 100%, and race detector clean!")
 			fmt.Println(receiptStr)
 			if o.currentTx != nil {
-				_ = o.currentTx.CommitWithGoal(plan.Goal)
+				if o.autoCommit {
+					_ = o.currentTx.CommitWithGoal(plan.Goal)
+				} else {
+					o.currentTx.Commit()
+				}
 			}
 			return true, fmt.Sprintf("All compiler diagnostics clean, go vet clean, and all unit tests passed successfully.\n%s", receiptStr), nil
 		}
@@ -1439,10 +1456,11 @@ Task:
 Write new unit test function(s) in %s specifically testing the new features, edge cases, and validations required by the goal.
 CRITICAL RULES:
 1. ONLY call functions, methods, and constructors that actually exist in the Package Implementation above. Note that ListTasks is a method on svc (e.g. svc.ListTasks() or svc.ListTasks(priority)), NOT a standalone function!
-2. Ensure proper assertions with t.Errorf, t.Fatalf, or table-driven subtests (t.Run).
-3. Every declared variable must be used in an assertion or call (avoid "declared and not used" compiler errors).
-4. Keep all existing test functions intact.
-5. Output surgical search-and-replace blocks or the complete updated test file:`,
+2. Keep the new test suite concise: 1-2 focused test functions (<60 lines total). Do NOT invent mocks for third-party libraries not already mocked in the package.
+3. Ensure proper assertions with t.Errorf, t.Fatalf, or table-driven subtests (t.Run). Never leave empty if-branches (SA9003) and never pass nil context (use context.Background()).
+4. Every declared variable must be used in an assertion or call (avoid "declared and not used" compiler errors).
+5. Keep all existing test functions intact.
+6. Output surgical search-and-replace blocks or the complete updated test file:`,
 		plan.Goal, pkgContext.String(), coverageHint, filepath.Base(testFile), string(testFileBytes), strings.Join(existingTestNames, ", "), filepath.Base(testFile))
 
 	fmt.Printf("🤖 [SLM QWEN-CODER] Generating new unit tests in %s...\n", filepath.Base(testFile))

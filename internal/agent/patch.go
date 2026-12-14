@@ -200,6 +200,15 @@ func ApplyPatchOrFullCodeForFile(filename string, originalContent []byte, genera
 		return formatted, isSurgical, nil
 	}
 
+	// AST safety guard: if a surgical patch corrupted a previously valid Go file
+	// (e.g., stray '>>>>>>> REPLACE' marker or unbalanced braces), reject the patch
+	// and preserve the original valid content instead of poisoning subsequent rounds.
+	if isSurgical && len(originalContent) > 0 {
+		if _, origErr := format.Source(originalContent); origErr == nil {
+			return originalContent, false, fmt.Errorf("surgical patch produced invalid Go syntax (reverted to preserve valid file): %w", fmtErr)
+		}
+	}
+
 	// If formatting fails, return unformatted code so compiler diagnostics can pinpoint errors
 	return finalBytes, isSurgical, fmt.Errorf("goimports warning: %v (gofmt: %v)", err, fmtErr)
 }
