@@ -28,11 +28,12 @@ services:
       --jinja
       --reasoning-budget 0
       -fa on
-      -ctk q8_0
-      -ctv q8_0
-      --cache-reuse 256
+      -ctk ${LLAMA_CTK:-f16}
+      -ctv ${LLAMA_CTV:-f16}
+      -b ${LLAMA_BATCH:-2048}
+      -ub ${LLAMA_UBATCH:-1024}
       -np ${LLAMA_PARALLEL:-1}
-      -c ${LLAMA_CTX:-16384}
+      -c ${LLAMA_CTX:-65536}
       -ngl ${LLAMA_QWEN35_9B_NGL:-99}
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8081/health"]
