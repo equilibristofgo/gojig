@@ -1,0 +1,58 @@
+= gojig — Living Documentation
+:gojig-generated: true
+:toc:
+
+== About This Documentation
+
+This Antora component documents the `gojig` Go workspace using **`gojig`'s reverse MCP interview workflow**:
+
+. *Deterministic AST Inspection (0 LLM tokens)*: `gojig` parses every Go package, extracts exported signatures and structural traits, and computes an `:gojig-ast-hash:` fingerprint.
+. *Targeted MCP Interview (`go_doc_next_slice`)*: Instead of asking an LLM to read the whole repository blindly, `gojig` sends one bounded package slice at a time with questions derived directly from AST traits.
+. *Dead-Symbol Verification (`go_doc_commit_slice`)*: Every backticked Go symbol in the narrative is verified against the live AST before saving `.clef/doc_state.json` and rendering AsciiDoc.
+. *Zero-Drift Separation*: Deterministic API tables and traits live in `partials/*-facts.adoc` and regenerate at 0 tokens, while verified narrative lives in `pages/*.adoc`.
+
+== Documentation Health
+
+[cols="1,1,1,1", options="header"]
+|===
+| Total Packages | Fresh | Stale | Pending
+
+| 11 | 11 | 0 | 0
+|===
+
+See xref:evidence.adoc[Verification & Evidence] for AST hash checks, dead-symbol validation status, workspace guardrails, and recorded execution evidence.
+
+== Package Inventory
+
+[cols="2,2,1,1,5", options="header"]
+|===
+| Package | Directory | Status | AST Hash | Summary
+
+| xref:cmd-ovms-tool-proxy.adoc[`main`] | `cmd/ovms-tool-proxy` | fresh | `09210b6b6575` | The cmd/ovms-tool-proxy package provides the main entry point for the OVMs Tool Proxy application, which acts as an HTTP gateway to forward requests to backend services.
+| xref:internal-debug.adoc[`debug`] | `internal/debug` | fresh | `bf69de7c12b2` | The internal/debug package provides a mechanism to capture and format runtime snapshots of Go programs, including variable states and call stacks, primarily for testing and debugging purposes.
+| xref:internal-lsp.adoc[`lsp`] | `internal/lsp` | fresh | `1245702ae9c4` | The internal/lsp package provides an RPC-based client interface for interacting with the gopls language server via the Model Context Protocol (MCP), enabling tool invocation, code search, and diagnostics.
+| xref:internal-mcp.adoc[`mcp`] | `internal/mcp` | fresh | `d8623af2405a` | The internal/mcp package provides an MCP (Model Context Protocol) server implementation for Go, enabling structured communication between LLMs and local development tools via stdio.
+| xref:internal-metrics.adoc[`metrics`] | `internal/metrics` | fresh | `d5190e3fad4d` | The internal/metrics package provides a thread-safe tracker for recording and aggregating LLM usage statistics (tokens, duration) per service and model phase.
+| xref:internal-decision.adoc[`decision`] | `internal/decision` | fresh | `d9ab52ba54eb` | The internal/decision package provides a client interface for making AI-driven decisions using Clef or OpenAI models, handling state management and probabilistic choice resolution.
+| xref:internal-pkgs.adoc[`pkgs`] | `internal/pkgs` | fresh | `bb6b1a8fbb54` | The internal/pkgs package provides a modular system for discovering, indexing, and searching Go packages using BM25 and trigram similarity algorithms, integrating with GitHub and GitLab sources.
+| xref:internal-embeddings.adoc[`embeddings`] | `internal/embeddings` | fresh | `533f2d7e3a66` | The package provides utilities for embedding code chunks into vector spaces, indexing them, and performing semantic searches across Go packages and local workspaces.
+| xref:internal-slm.adoc[`slm`] | `internal/slm` | fresh | `b4d4f4c8e849` | The internal/slm package provides a client for interacting with the QwenCoder model to generate code based on natural language prompts.
+| xref:internal-agent.adoc[`agent`] | `internal/agent` | fresh | `3e0eaa2f52cf` | The `internal/agent` package provides a comprehensive suite of tools for Go code quality assurance, including linting, contract auditing, coverage analysis, and automated documentation generation.
+| xref:cmd-gojig.adoc[`main`] | `cmd/gojig` | fresh | `27e36f42e6f3` | The cmd/gojig package serves as the main entry point for the gojig CLI tool, orchestrating the execution of internal agent, decision, LSP, MCP, metrics, and SLM components.
+|===
+
+== Package Dependency DAG (Leaf → Root)
+
+Packages are interviewed and documented in topological order so lower layers establish contracts first:
+
+. xref:cmd-ovms-tool-proxy.adoc[`main`] (`cmd/ovms-tool-proxy`) — _leaf package (0 internal deps)_
+. xref:internal-debug.adoc[`debug`] (`internal/debug`) — _leaf package (0 internal deps)_
+. xref:internal-lsp.adoc[`lsp`] (`internal/lsp`) — _leaf package (0 internal deps)_
+. xref:internal-mcp.adoc[`mcp`] (`internal/mcp`) — _leaf package (0 internal deps)_
+. xref:internal-metrics.adoc[`metrics`] (`internal/metrics`) — _leaf package (0 internal deps)_
+. xref:internal-decision.adoc[`decision`] (`internal/decision`) → depends on xref:internal-metrics.adoc[`internal/metrics`]
+. xref:internal-pkgs.adoc[`pkgs`] (`internal/pkgs`) — _leaf package (0 internal deps)_
+. xref:internal-embeddings.adoc[`embeddings`] (`internal/embeddings`) → depends on xref:internal-pkgs.adoc[`internal/pkgs`]
+. xref:internal-slm.adoc[`slm`] (`internal/slm`) → depends on xref:internal-metrics.adoc[`internal/metrics`]
+. xref:internal-agent.adoc[`agent`] (`internal/agent`) → depends on xref:internal-debug.adoc[`internal/debug`], xref:internal-decision.adoc[`internal/decision`], xref:internal-embeddings.adoc[`internal/embeddings`], xref:internal-lsp.adoc[`internal/lsp`], xref:internal-mcp.adoc[`internal/mcp`], xref:internal-metrics.adoc[`internal/metrics`], xref:internal-pkgs.adoc[`internal/pkgs`], xref:internal-slm.adoc[`internal/slm`]
+. xref:cmd-gojig.adoc[`main`] (`cmd/gojig`) → depends on xref:internal-agent.adoc[`internal/agent`], xref:internal-decision.adoc[`internal/decision`], xref:internal-lsp.adoc[`internal/lsp`], xref:internal-mcp.adoc[`internal/mcp`], xref:internal-metrics.adoc[`internal/metrics`], xref:internal-slm.adoc[`internal/slm`]

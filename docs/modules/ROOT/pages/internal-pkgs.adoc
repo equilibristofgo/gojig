@@ -1,0 +1,15 @@
+= Package `pkgs`
+:gojig-slice: pkg:internal/pkgs
+:gojig-ast-hash: bb6b1a8fbb54
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/pkgs package provides a modular system for discovering, indexing, and searching Go packages using BM25 and trigram similarity algorithms, integrating with GitHub and GitLab sources.
+
+== Usage & Verification Notes
+
+Usage: `s := NewSearcher(); report, err := s.Discover(ctx, ".", "net/http", 10)`. Untested exported functions include `TrigramSimilarity`, `NewGitHubSearchClient`, `NewGitLabSearchClient`, `SanitizePackages`, and `ReadWorkspaceModules`. No testable Example functions exist.
+
+include::partial$internal-pkgs-facts.adoc[]

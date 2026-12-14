@@ -1,0 +1,19 @@
+= Package `decision`
+:gojig-slice: pkg:internal/decision
+:gojig-ast-hash: d9ab52ba54eb
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/decision package provides a client interface for making AI-driven decisions using Clef or OpenAI models, handling state management and probabilistic choice resolution.
+
+== Architecture & Layer Boundaries
+
+The package owns the application logic layer for decision making, interacting with internal dependencies like `internal/metrics` to track usage. It exposes a `ClefClient` struct to encapsulate HTTP interactions and state management for `SystemOneRequest` and `QuestionResult` processing.
+
+== Usage & Verification Notes
+
+Usage involves initializing a client via `NewClefClient` or `NewOpenAIDecisionClient` and calling `DecideChoice`. Important gaps include untested exported functions like `NewClefClient` and a lack of testable Example functions for documentation verification.
+
+include::partial$internal-decision-facts.adoc[]

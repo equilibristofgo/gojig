@@ -1,0 +1,67 @@
+= gojig — Verification & Evidence
+:gojig-generated: true
+:toc:
+
+This page aggregates deterministic verification evidence for both the Go codebase and its living documentation.
+
+== Living Documentation Integrity (0 LLM Tokens)
+
+[cols="2,1,1,2,2", options="header"]
+|===
+| Slice | Status | Live AST Hash | Dead-Symbol Check | Last Verified (UTC)
+
+| xref:cmd-ovms-tool-proxy.adoc[`pkg:cmd/ovms-tool-proxy`] | fresh | `09210b6b6575` | PASS (0 unknown symbols) | `2026-12-14 13:55:21`
+| xref:internal-debug.adoc[`pkg:internal/debug`] | fresh | `bf69de7c12b2` | PASS (0 unknown symbols) | `2026-12-14 13:55:26`
+| xref:internal-lsp.adoc[`pkg:internal/lsp`] | fresh | `1245702ae9c4` | PASS (0 unknown symbols) | `2026-12-14 13:55:31`
+| xref:internal-mcp.adoc[`pkg:internal/mcp`] | fresh | `d8623af2405a` | PASS (0 unknown symbols) | `2026-12-14 13:55:38`
+| xref:internal-metrics.adoc[`pkg:internal/metrics`] | fresh | `d5190e3fad4d` | PASS (0 unknown symbols) | `2026-12-14 13:55:42`
+| xref:internal-decision.adoc[`pkg:internal/decision`] | fresh | `d9ab52ba54eb` | PASS (0 unknown symbols) | `2026-12-14 13:55:47`
+| xref:internal-pkgs.adoc[`pkg:internal/pkgs`] | fresh | `bb6b1a8fbb54` | PASS (0 unknown symbols) | `2026-12-14 13:55:51`
+| xref:internal-embeddings.adoc[`pkg:internal/embeddings`] | fresh | `533f2d7e3a66` | PASS (0 unknown symbols) | `2026-12-14 13:55:57`
+| xref:internal-slm.adoc[`pkg:internal/slm`] | fresh | `b4d4f4c8e849` | PASS (0 unknown symbols) | `2026-12-14 13:56:01`
+| xref:internal-agent.adoc[`pkg:internal/agent`] | fresh | `3e0eaa2f52cf` | PASS (0 unknown symbols) | `2026-12-14 13:56:10`
+| xref:cmd-gojig.adoc[`pkg:cmd/gojig`] | fresh | `27e36f42e6f3` | PASS (0 unknown symbols) | `2026-12-14 13:56:13`
+|===
+
+== Documentation Telemetry (Tokens & Time)
+
+[cols="2,2,2,1,1,1", options="header"]
+|===
+| Phase / Slice | Mode | Model | Prompt Tok | Output Tok | Time
+
+| AST Inspection + Antora Render | `deterministic` | `go/parser (local)` | 0 | 0 | `<50ms`
+| `pkg:cmd/ovms-tool-proxy` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/debug` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/lsp` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/mcp` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/metrics` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/decision` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/pkgs` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/embeddings` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/slm` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:internal/agent` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| `pkg:cmd/gojig` | `mcp-interview` | `host-llm` | 0 | 0 | —
+| *Total* | — | — | *0* | *0* | *—*
+|===
+
+== Test Coverage Evidence (0 LLM Tokens)
+
+[NOTE]
+====
+Live `go test -cover` unavailable in this workspace (go test -cover failed: ok  	github.com/equilibristofgo/gojig/cmd/gojig	0.010s	coverage: 0.0% of statements in ./...). Falling back to static AST test-gap signals listed in each package's `partials/*-facts.adoc`.
+====
+
+== Workspace Harness Signals
+
+* *Linter config*: none (embedded `gojig` preset applies)
+* *Active `.clef/*.go` ruleguard files*: `.clef/harness_rules.go`
+* *Shrinking baseline*: none
+* *Exported symbols indexed*: 331 across 11 package(s)
+* *AST traits detected*: 38
+
+== Recorded Execution Evidence
+
+[NOTE]
+====
+No `EVIDENCE.md` file was found in this workspace yet. When an `EVIDENCE.md` report (tests, `-race`, `gremlins`, token telemetry) is added to the repository root, `gojig -doc-render` imports it here automatically.
+====

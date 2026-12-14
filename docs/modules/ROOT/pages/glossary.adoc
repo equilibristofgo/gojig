@@ -1,0 +1,383 @@
+= gojig — Domain Glossary
+:gojig-generated: true
+:toc:
+
+Ubiquitous domain dictionary auto-built from Go AST types/sentinel errors (0 tokens) and verified interview terms. Indexed automatically by Antora Lunr search and `go_search_relative_code`.
+
+[glossary]
+== Glossary
+
+[[term-abbenchmarksummary]]
+ABBenchmarkSummary::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/rule_prompt.go#L139[`rule_prompt.go:139`,window=_blank]) — ABBenchmarkSummary aggregates execution traces per RuleInjectionMode for A/B comparison.
+
+[[term-antorarenderoptions]]
+AntoraRenderOptions::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_antora.go#L17[`doc_antora.go:17`,window=_blank]) — AntoraRenderOptions controls where and how Antora AsciiDoc files are written so gojig
+can add a technical module (e.g. -doc-module=tech) without overwriting an existing docs/ tree.
+
+[[term-auditfinding]]
+AuditFinding::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/contracts_audit.go#L20[`contracts_audit.go:20`,window=_blank]) — AuditFinding represents a deterministic issue found by contract, DB, security, or perf guardrails (0 LLM tokens).
+
+[[term-auditreport]]
+AuditReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/contracts_audit.go#L30[`contracts_audit.go:30`,window=_blank]) — AuditReport aggregates OpenAPI, AsyncAPI/MQTT, Database, Security, and Perf checks for a workspace.
+
+[[term-autodocoptions]]
+AutoDocOptions::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_auto.go#L17[`doc_auto.go:17`,window=_blank]) — AutoDocOptions controls batch living-docs generation via a local SLM endpoint.
+
+[[term-autodocsummary]]
+AutoDocSummary::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_auto.go#L26[`doc_auto.go:26`,window=_blank]) — AutoDocSummary summarizes an automated living-docs run.
+
+[[term-baselineentry]]
+BaselineEntry::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/baseline.go#L35[`baseline.go:35`,window=_blank]) — BaselineEntry is a single frozen legacy violation in .clef/baseline.json.
+
+[[term-benchmarkresult]]
+BenchmarkResult::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/optimizer.go#L27[`optimizer.go:27`,window=_blank]) — BenchmarkResult represents memory and execution speed per operation
+
+[[term-bm25index]]
+BM25Index::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/bm25.go#L56[`bm25.go:56`,window=_blank]) — BM25Index implements Okapi BM25 ranking over a collection of documents.
+
+[[term-chatcompletionrequest]]
+ChatCompletionRequest::
+_[struct]_ in xref:internal-slm.adoc[`slm`] (https://github.com/equilibristofgo/gojig/blob/main/internal/slm/client.go#L21[`client.go:21`,window=_blank]) — `type ChatCompletionRequest struct`
+
+[[term-chatcompletionresponse]]
+ChatCompletionResponse::
+_[struct]_ in xref:internal-slm.adoc[`slm`] (https://github.com/equilibristofgo/gojig/blob/main/internal/slm/client.go#L29[`client.go:29`,window=_blank]) — `type ChatCompletionResponse struct`
+
+[[term-chatmessage]]
+ChatMessage::
+_[struct]_ in xref:internal-slm.adoc[`slm`] (https://github.com/equilibristofgo/gojig/blob/main/internal/slm/client.go#L16[`client.go:16`,window=_blank]) — `type ChatMessage struct`
+
+[[term-clefclient]]
+ClefClient::
+_[struct]_ in xref:internal-decision.adoc[`decision`] (https://github.com/equilibristofgo/gojig/blob/main/internal/decision/client.go#L46[`client.go:46`,window=_blank]) — ClefClient talks either to the /v1/systemone endpoint (Clef-Flash) or to an
+OpenAI-compatible /chat/completions endpoint (e.g. Qwen-Coder 14B) when Clef
+is disabled to save VRAM.
+
+[[term-clefruleadr]]
+ClefRuleADR::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L1411[`doc_interview.go:1411`,window=_blank]) — ClefRuleADR represents an executable ruleguard rule parsed from .clef/*.go as a living ADR.
+
+[[term-client]]
+Client::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/client.go#L14[`client.go:14`,window=_blank]) — Client talks to an OpenAI-compatible /v1/embeddings or /v3/embeddings endpoint
+(e.g. OpenVINO Model Server, LiteLLM or llama.cpp).
+
+[[term-codechunk]]
+CodeChunk::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/types.go#L18[`types.go:18`,window=_blank]) — CodeChunk represents an extracted, self-contained semantic unit of Go code.
+
+[[term-contractgenreport]]
+ContractGenReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/contracts_gen.go#L22[`contracts_gen.go:22`,window=_blank]) — ContractGenReport summarizes deterministic 0-token contract generation for APIs and SQL.
+
+[[term-contractgenstep]]
+ContractGenStep::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/contracts_gen.go#L13[`contracts_gen.go:13`,window=_blank]) — ContractGenStep reports the outcome of a single contract-first generation step (OpenAPI or sqlc).
+
+[[term-conventionminingreport]]
+ConventionMiningReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/mine_conventions.go#L38[`mine_conventions.go:38`,window=_blank]) — ConventionMiningReport is the full output of MineConventions.
+
+[[term-conventionproposal]]
+ConventionProposal::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/mine_conventions.go#L21[`mine_conventions.go:21`,window=_blank]) — ConventionProposal represents a competing coding pattern discovered from
+Go AST + Git adoption history ("Git proposes, the human decides").
+
+[[term-coveragereport]]
+CoverageReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/coverage.go#L35[`coverage.go:35`,window=_blank]) — CoverageReport aggregates module/package statement coverage and top uncovered blocks.
+
+[[term-curatedcatalog]]
+CuratedCatalog::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/catalog.go#L15[`catalog.go:15`,window=_blank]) — CuratedCatalog holds curated Awesome-Go and Go standard library packages.
+
+[[term-discoveryreport]]
+DiscoveryReport::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/types.go#L31[`types.go:31`,window=_blank]) — DiscoveryReport groups results of a discovery operation.
+
+[[term-docanswer]]
+DocAnswer::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L83[`doc_interview.go:83`,window=_blank]) — DocAnswer is the structured semantic response returned by the LLM (or human) to commit a slice.
+
+[[term-docnextreport]]
+DocNextReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L111[`doc_interview.go:111`,window=_blank]) — DocNextReport is returned by NextDocSlice when interviewing the LLM.
+
+[[term-docquestion]]
+DocQuestion::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L41[`doc_interview.go:41`,window=_blank]) — DocQuestion is a targeted question generated deterministically from AST traits for the LLM to answer.
+
+[[term-docslice]]
+DocSlice::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L49[`doc_interview.go:49`,window=_blank]) — DocSlice is the bounded, deterministic unit handed from the MCP server to the LLM.
+
+[[term-docslicerecord]]
+DocSliceRecord::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L95[`doc_interview.go:95`,window=_blank]) — DocSliceRecord persists the verified answer and AST fingerprint for a single slice.
+
+[[term-docslicetelemetry]]
+DocSliceTelemetry::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L74[`doc_interview.go:74`,window=_blank]) — DocSliceTelemetry records optional token and latency measurements for documenting a slice.
+
+[[term-docstate]]
+DocState::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L104[`doc_interview.go:104`,window=_blank]) — DocState is stored in .clef/doc_state.json to track living-doc freshness across commits.
+
+[[term-docsymbol]]
+DocSymbol::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L22[`doc_interview.go:22`,window=_blank]) — DocSymbol describes a single exported Go symbol discovered via AST.
+
+[[term-doctrait]]
+DocTrait::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/doc_interview.go#L33[`doc_interview.go:33`,window=_blank]) — DocTrait is a deterministic signal detected in the package AST that drives targeted questions.
+
+[[term-escapeanalysisitem]]
+EscapeAnalysisItem::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/optimizer.go#L20[`optimizer.go:20`,window=_blank]) — EscapeAnalysisItem represents an allocation escaping to the heap
+
+[[term-executiontrace]]
+ExecutionTrace::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/trace.go#L41[`trace.go:41`,window=_blank]) — ExecutionTrace represents a complete flight recorder trace of an agent run
+
+[[term-explainoptions]]
+ExplainOptions::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L161[`explain.go:161`,window=_blank]) — ExplainOptions controls what go_explain_harness inspects and how it renders the output.
+
+[[term-failedtestdetail]]
+FailedTestDetail::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/test_filter.go#L16[`test_filter.go:16`,window=_blank]) — FailedTestDetail encapsulates surgical information about a failing unit test
+
+[[term-filecoveragesummary]]
+FileCoverageSummary::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/coverage.go#L27[`coverage.go:27`,window=_blank]) — FileCoverageSummary aggregates statement coverage for a single Go source file.
+
+[[term-fuzzresult]]
+FuzzResult::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/fuzz.go#L18[`fuzz.go:18`,window=_blank]) — FuzzResult holds details about any panic or crash found by 'go test -fuzz'
+
+[[term-githubsearchclient]]
+GitHubSearchClient::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/github.go#L14[`github.go:14`,window=_blank]) — GitHubSearchClient queries public Go repositories on GitHub.
+
+[[term-gitlabsearchclient]]
+GitLabSearchClient::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/gitlab.go#L14[`gitlab.go:14`,window=_blank]) — GitLabSearchClient queries public Go projects on GitLab.
+
+[[term-goplsmcpclient]]
+GoplsMCPClient::
+_[struct]_ in xref:internal-lsp.adoc[`lsp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/lsp/client.go#L36[`client.go:36`,window=_blank]) — GoplsMCPClient connects to `gopls mcp` via stdio
+
+[[term-guardrail]]
+Guardrail::
+_[interface]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L171[`explain.go:171`,window=_blank]) — Guardrail can be implemented by future Part 3 modules to self-describe in the visual flow.
+
+[[term-guardrailspec]]
+GuardrailSpec::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L176[`explain.go:176`,window=_blank]) — GuardrailSpec declaratively describes one internal mechanism of gojig and probes its live status.
+
+[[term-harnessreport]]
+HarnessReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L258[`explain.go:258`,window=_blank]) — HarnessReport is the complete structured output of go_explain_harness.
+
+[[term-humanpromptcontext]]
+HumanPromptContext::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/human.go#L15[`human.go:15`,window=_blank]) — HumanPromptContext holds all surgical information to present to the developer
+
+[[term-impactplan]]
+ImpactPlan::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/orchestrator.go#L40[`orchestrator.go:40`,window=_blank]) — ImpactPlan encapsulates Phase 1 (Discovery & Planning without writing code)
+
+[[term-index]]
+Index::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/index.go#L13[`index.go:13`,window=_blank]) — Index stores chunks and performs vector cosine similarity search with BM25 fallback.
+
+[[term-initworkspacereport]]
+InitWorkspaceReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/init_workspace.go#L14[`init_workspace.go:14`,window=_blank]) — InitWorkspaceReport summarizes non-destructive gojig onboarding for a new or legacy Go repository.
+
+[[term-inspectedpackagereport]]
+InspectedPackageReport::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/inspector.go#L13[`inspector.go:13`,window=_blank]) — InspectedPackageReport holds the surgical inspection of an external library.
+
+[[term-leakresult]]
+LeakResult::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/leak_detector.go#L54[`leak_detector.go:54`,window=_blank]) — LeakResult holds details about goroutine leaks detected during test execution
+
+[[term-lintbaseline]]
+LintBaseline::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/baseline.go#L43[`baseline.go:43`,window=_blank]) — LintBaseline is the persisted format of .clef/baseline.json.
+
+[[term-lintdiagnostic]]
+LintDiagnostic::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/baseline.go#L24[`baseline.go:24`,window=_blank]) — LintDiagnostic represents a single parsed diagnostic from golangci-lint or ruleguard.
+
+[[term-missinginterfacemethod]]
+MissingInterfaceMethod::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/interface_check.go#L14[`interface_check.go:14`,window=_blank]) — MissingInterfaceMethod represents a method required by an interface but missing on a concrete type.
+
+[[term-oneshotsession]]
+OneShotSession::
+_[struct]_ in xref:internal-debug.adoc[`debug`] (https://github.com/equilibristofgo/gojig/blob/main/internal/debug/client.go#L37[`client.go:37`,window=_blank]) — OneShotSession configures an ephemeral delve debug session
+
+[[term-orchestrator]]
+Orchestrator::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/orchestrator.go#L56[`orchestrator.go:56`,window=_blank]) — `type Orchestrator struct`
+
+[[term-packageinfo]]
+PackageInfo::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/types.go#L16[`types.go:16`,window=_blank]) — PackageInfo contains the normalized metadata of a discovered Go library or package.
+
+[[term-packageinspector]]
+PackageInspector::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/inspector.go#L24[`inspector.go:24`,window=_blank]) — PackageInspector handles ephemeral download and semantic symbol extraction of Go modules.
+
+[[term-packagenode]]
+PackageNode::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/topological.go#L19[`topological.go:19`,window=_blank]) — PackageNode represents a single Go package in a multi-package workspace DAG
+
+[[term-prprepreport]]
+PRPrepReport::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/pr_prep.go#L14[`pr_prep.go:14`,window=_blank]) — PRPrepReport is the evidence-backed Pull Request draft generated by PrepareVerifiedPR.
+
+[[term-question]]
+Question::
+_[struct]_ in xref:internal-decision.adoc[`decision`] (https://github.com/equilibristofgo/gojig/blob/main/internal/decision/client.go#L15[`client.go:15`,window=_blank]) — `type Question struct`
+
+[[term-questionresult]]
+QuestionResult::
+_[struct]_ in xref:internal-decision.adoc[`decision`] (https://github.com/equilibristofgo/gojig/blob/main/internal/decision/client.go#L26[`client.go:26`,window=_blank]) — `type QuestionResult struct`
+
+[[term-qwencoderclient]]
+QwenCoderClient::
+_[struct]_ in xref:internal-slm.adoc[`slm`] (https://github.com/equilibristofgo/gojig/blob/main/internal/slm/client.go#L44[`client.go:44`,window=_blank]) — QwenCoderClient talks to OVMS or OpenAI-compatible endpoint
+
+[[term-racereportdetail]]
+RaceReportDetail::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/race_filter.go#L12[`race_filter.go:12`,window=_blank]) — RaceReportDetail encapsulates surgical data about a data race detected by 'go test -race'
+
+[[term-receiptentry]]
+ReceiptEntry::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L67[`explain.go:67`,window=_blank]) — ReceiptEntry records the outcome of a single guardrail step in Phase 3.
+
+[[term-relativesearchresult]]
+RelativeSearchResult::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/relative.go#L27[`relative.go:27`,window=_blank]) — RelativeSearchResult encapsulates relative code matches in the workspace.
+
+[[term-rpcerror]]
+RPCError::
+_[struct]_ in xref:internal-lsp.adoc[`lsp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/lsp/client.go#L30[`client.go:30`,window=_blank]) — `type RPCError struct`
+
+[[term-rpcrequest]]
+RPCRequest::
+_[struct]_ in xref:internal-lsp.adoc[`lsp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/lsp/client.go#L15[`client.go:15`,window=_blank]) — RPCRequest represents a JSON-RPC 2.0 request
+
+[[term-rpcresponse]]
+RPCResponse::
+_[struct]_ in xref:internal-lsp.adoc[`lsp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/lsp/client.go#L23[`client.go:23`,window=_blank]) — RPCResponse represents a JSON-RPC 2.0 response
+
+[[term-runtimesnapshot]]
+RuntimeSnapshot::
+_[struct]_ in xref:internal-debug.adoc[`debug`] (https://github.com/equilibristofgo/gojig/blob/main/internal/debug/client.go#L26[`client.go:26`,window=_blank]) — RuntimeSnapshot holds the execution context at the breakpoint
+
+[[term-searcher]]
+Searcher::
+_[struct]_ in xref:internal-pkgs.adoc[`pkgs`] (https://github.com/equilibristofgo/gojig/blob/main/internal/pkgs/searcher.go#L13[`searcher.go:13`,window=_blank]) — Searcher coordinates multi-source Go package discovery.
+
+[[term-searchmatch]]
+SearchMatch::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/types.go#L32[`types.go:32`,window=_blank]) — SearchMatch represents a scored result from semantic indexing.
+
+[[term-searchreplaceblock]]
+SearchReplaceBlock::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/patch.go#L14[`patch.go:14`,window=_blank]) — SearchReplaceBlock represents a surgical edit
+
+[[term-server]]
+Server::
+_[struct]_ in xref:internal-mcp.adoc[`mcp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/mcp/server.go#L77[`server.go:77`,window=_blank]) — `type Server struct`
+
+[[term-staticanalysisresult]]
+StaticAnalysisResult::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/static_analyzers.go#L18[`static_analyzers.go:18`,window=_blank]) — StaticAnalysisResult holds diagnostics from advanced SSA & AST analyzers
+
+[[term-stylerulerequest]]
+StyleRuleRequest::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/lint.go#L453[`lint.go:453`,window=_blank]) — StyleRuleRequest describes a style rule to add to the workspace's deterministic harness.
+
+[[term-summary]]
+Summary::
+_[struct]_ in xref:internal-metrics.adoc[`metrics`] (https://github.com/equilibristofgo/gojig/blob/main/internal/metrics/tracker.go#L58[`tracker.go:58`,window=_blank]) — Summary provides aggregate metrics
+
+[[term-systemonerequest]]
+SystemOneRequest::
+_[struct]_ in xref:internal-decision.adoc[`decision`] (https://github.com/equilibristofgo/gojig/blob/main/internal/decision/client.go#L21[`client.go:21`,window=_blank]) — `type SystemOneRequest struct`
+
+[[term-systemoneresponse]]
+SystemOneResponse::
+_[struct]_ in xref:internal-decision.adoc[`decision`] (https://github.com/equilibristofgo/gojig/blob/main/internal/decision/client.go#L35[`client.go:35`,window=_blank]) — `type SystemOneResponse struct`
+
+[[term-toolcatalogentry]]
+ToolCatalogEntry::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L229[`explain.go:229`,window=_blank]) — ToolCatalogEntry summarizes an MCP tool exposed by gojig.
+
+[[term-tracestep]]
+TraceStep::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/trace.go#L13[`trace.go:13`,window=_blank]) — TraceStep records an interaction or code transformation step
+
+[[term-tracker]]
+Tracker::
+_[struct]_ in xref:internal-metrics.adoc[`metrics`] (https://github.com/equilibristofgo/gojig/blob/main/internal/metrics/tracker.go#L21[`tracker.go:21`,window=_blank]) — Tracker collects and aggregates usage metrics across the agent lifecycle
+
+[[term-transaction]]
+Transaction::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/transaction.go#L12[`transaction.go:12`,window=_blank]) — Transaction manages file snapshots and Git integration to provide safe transactions and rollback.
+
+[[term-uncoveredblock]]
+UncoveredBlock::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/coverage.go#L16[`coverage.go:16`,window=_blank]) — UncoveredBlock represents a contiguous code block with 0 executions
+
+[[term-usagerecord]]
+UsageRecord::
+_[struct]_ in xref:internal-metrics.adoc[`metrics`] (https://github.com/equilibristofgo/gojig/blob/main/internal/metrics/tracker.go#L11[`tracker.go:11`,window=_blank]) — UsageRecord tracks token usage and latency for a single LLM/SLM invocation
+
+[[term-variablesnapshot]]
+VariableSnapshot::
+_[struct]_ in xref:internal-debug.adoc[`debug`] (https://github.com/equilibristofgo/gojig/blob/main/internal/debug/client.go#L19[`client.go:19`,window=_blank]) — VariableSnapshot holds human-readable information about a local variable or argument
+
+[[term-verificationreceipt]]
+VerificationReceipt::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L75[`explain.go:75`,window=_blank]) — VerificationReceipt captures what actually ran during the most recent Phase 3 verification.
+
+[[term-verificationrecord]]
+VerificationRecord::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/trace.go#L28[`trace.go:28`,window=_blank]) — VerificationRecord records a single round of static/semantic verification
+
+[[term-verifyfilter]]
+VerifyFilter::
+_[struct]_ in xref:internal-mcp.adoc[`mcp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/mcp/server.go#L20[`server.go:20`,window=_blank]) — VerifyFilter carries optional fast-iteration test filters for go_verify_and_autofix.
+
+[[term-workflowhandlers]]
+WorkflowHandlers::
+_[struct]_ in xref:internal-mcp.adoc[`mcp`] (https://github.com/equilibristofgo/gojig/blob/main/internal/mcp/server.go#L53[`server.go:53`,window=_blank]) — `type WorkflowHandlers struct`
+
+[[term-workflowplaybook]]
+WorkflowPlaybook::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L219[`explain.go:219`,window=_blank]) — WorkflowPlaybook documents the ideal tool chaining pattern for a common engineering scenario.
+
+[[term-workspaceenvironment]]
+WorkspaceEnvironment::
+_[struct]_ in xref:internal-agent.adoc[`agent`] (https://github.com/equilibristofgo/gojig/blob/main/internal/agent/explain.go#L236[`explain.go:236`,window=_blank]) — WorkspaceEnvironment summarizes live detected binaries, configs, rules, and repo topology.
+
+[[term-workspacerelativesearcher]]
+WorkspaceRelativeSearcher::
+_[struct]_ in xref:internal-embeddings.adoc[`embeddings`] (https://github.com/equilibristofgo/gojig/blob/main/internal/embeddings/relative.go#L14[`relative.go:14`,window=_blank]) — WorkspaceRelativeSearcher scans the current workspace recursively and finds
+functions, interfaces, or structs related by semantic query, target types, or signatures.
+

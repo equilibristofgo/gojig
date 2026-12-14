@@ -1,0 +1,19 @@
+= Package `embeddings`
+:gojig-slice: pkg:internal/embeddings
+:gojig-ast-hash: 533f2d7e3a66
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The package provides utilities for embedding code chunks into vector spaces, indexing them, and performing semantic searches across Go packages and local workspaces.
+
+== Architecture & Layer Boundaries
+
+The package operates as a domain-specific layer responsible for chunking, embedding, and indexing. It interacts with internal dependencies (implied by the `internal/` prefix) for low-level operations like downloading ephemeral modules or parsing Go syntax, while exposing high-level interfaces like `Client` and `Index` for embedding and search logic.
+
+== Usage & Verification Notes
+
+A minimal usage example involves creating a client with `NewClient`, extracting chunks via `ExtractChunksFromDirectory`, building an index with `BuildIndexes`, and searching with `Search`. Important behavior currently uncovered by tests includes the `Client.EmbedStrings`, `CosineSimilarity`, and `PackageInspector.DownloadEphemeral` methods, as well as the absence of any testable Example functions.
+
+include::partial$internal-embeddings-facts.adoc[]

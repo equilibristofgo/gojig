@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "workspace_name": "gojig",
+  "slices": {
+    "pkg:cmd/gojig": {
+      "slice_id": "pkg:cmd/gojig",
+      "package_name": "main",
+      "rel_dir": "cmd/gojig",
+      "ast_hash": "27e36f42e6f3",
+      "answer": {
+        "slice_id": "pkg:cmd/gojig",
+        "ast_hash": "27e36f42e6f3",
+        "summary": "The cmd/gojig package serves as the main entry point for the gojig CLI tool, orchestrating the execution of internal agent, decision, LSP, MCP, metrics, and SLM components.",
+        "answers": {
+          "architecture": "The package acts as the orchestration layer, importing internal dependencies (internal/agent, internal/decision, internal/lsp, internal/mcp, internal/metrics, internal/slm) to initialize and run the core logic, while owning the CLI entry point and argument parsing.",
+          "purpose": "The package solves the problem of providing a command-line interface to the gojig system, with its main entry point being the `main` function in main.go.",
+          "usage_and_gaps": "Usage: Run `go run ./cmd/gojig`. There are no testable Example* functions, so usage patterns are not verified by tests."
+        },
+        "updated_at": "2026-12-14T13:56:13.924874239Z"
+      }
+    },
+    "pkg:cmd/ovms-tool-proxy": {
+      "slice_id": "pkg:cmd/ovms-tool-proxy",
+      "package_name": "main",
+      "rel_dir": "cmd/ovms-tool-proxy",
+      "ast_hash": "09210b6b6575",
+      "answer": {
+        "slice_id": "pkg:cmd/ovms-tool-proxy",
+        "ast_hash": "09210b6b6575",
+        "summary": "The cmd/ovms-tool-proxy package provides the main entry point for the OVMs Tool Proxy application, which acts as an HTTP gateway to forward requests to backend services.",
+        "answers": {
+          "http_api": "The package defines HTTP routes via ast.FuncLit structures. It returns http.StatusOK for successful requests, http.StatusBadRequest for invalid input, http.StatusBadGateway for upstream failures, and http.StatusInternalServerError for unexpected errors.",
+          "purpose": "The package solves the problem of routing HTTP requests to backend OVMs tools by serving as the primary executable entry point. Its main entry point is the main function in main.go.",
+          "usage_and_gaps": "Usage requires running the binary with appropriate flags. No testable Example functions are present, so integration testing is required to verify behavior."
+        },
+        "updated_at": "2026-12-14T13:55:21.711796705Z"
+      }
+    },
+    "pkg:internal/agent": {
+      "slice_id": "pkg:internal/agent",
+      "package_name": "agent",
+      "rel_dir": "internal/agent",
+      "ast_hash": "3e0eaa2f52cf",
+      "answer": {
+        "slice_id": "pkg:internal/agent",
+        "ast_hash": "3e0eaa2f52cf",
+        "summary": "The `internal/agent` package provides a comprehensive suite of tools for Go code quality assurance, including linting, contract auditing, coverage analysis, and automated documentation generation.",
+        "answers": {
+          "architecture": "The package acts as a central orchestration layer that delegates specific tasks to internal dependencies: `internal/debug` for logging, `internal/decision` for workflow logic, `internal/embeddings` for semantic analysis, `internal/lsp` for language server integration, `internal/mcp` for model context, `internal/metrics` for performance tracking, `internal/pkgs` for package management, and `internal/slm` for stateless logic. It owns the responsibility of coordinating these services to provide a unified agent interface.",
+          "concurrency_caveats": "The `ExecutionTrace` type is designed to be thread-safe for concurrent recording of verification events, allowing multiple goroutines to log their execution context without data races.",
+          "purpose": "The package solves the problem of maintaining high-quality, secure, and well-documented Go codebases by integrating linting, contract validation, and coverage analysis. Its main entry point is the `Orchestrator` type, which coordinates these various analysis and generation tasks.",
+          "usage_and_gaps": "Usage: `orchestrator := agent.NewOrchestrator(); err := orchestrator.RunGoal(ctx, \"optimize code\"); if err != nil { log.Fatal(err) }`. Important gaps include untested exported functions for baseline management (`HasBaseline`, `SnapshotBaseline`, `ShrinkBaseline`), contract auditing (`CheckOpenAPIContracts`, `CheckAsyncAPIContracts`, `CheckDatabaseSafety`, `ScanWorkspaceSecrets`, `CheckBenchRegression`), coverage analysis (`AnalyzeCoverage`, `AnalyzeCoverageReport`, `FormatUncoveredPrompt`), documentation (`RenderAntoraDocs`, `AutoDocumentWorkspace`), and various utility functions for linting, fuzzing, and transaction management."
+        },
+        "updated_at": "2026-12-14T13:56:10.192401345Z"
+      }
+    },
+    "pkg:internal/debug": {
+      "slice_id": "pkg:internal/debug",
+      "package_name": "debug",
+      "rel_dir": "internal/debug",
+      "ast_hash": "bf69de7c12b2",
+      "answer": {
+        "slice_id": "pkg:internal/debug",
+        "ast_hash": "bf69de7c12b2",
+        "summary": "The internal/debug package provides a mechanism to capture and format runtime snapshots of Go programs, including variable states and call stacks, primarily for testing and debugging purposes.",
+        "answers": {
+          "concurrency_caveats": "The `CaptureTestSnapshot` function accepts a `context.Context`, implying it may spawn goroutines for concurrent operations. However, without explicit documentation on cancellation or synchronization primitives, concurrency guarantees are undefined and dependent on internal implementation details.",
+          "purpose": "The package solves the problem of capturing detailed runtime state (variables, call stacks, errors) for analysis or testing. Its main entry point is the `CaptureTestSnapshot` function.",
+          "usage_and_gaps": "Usage: `snapshot, err := debug.CaptureTestSnapshot(ctx, debug.OneShotSession{TargetDir: \".\", TestName: \"test\", File: \"main.go\", Line: 10})`. Since there are no testable Example* functions, there are no verified usage examples in the test suite, and the behavior of error handling or context propagation remains untested."
+        },
+        "updated_at": "2026-12-14T13:55:26.760910597Z"
+      }
+    },
+    "pkg:internal/decision": {
+      "slice_id": "pkg:internal/decision",
+      "package_name": "decision",
+      "rel_dir": "internal/decision",
+      "ast_hash": "d9ab52ba54eb",
+      "answer": {
+        "slice_id": "pkg:internal/decision",
+        "ast_hash": "d9ab52ba54eb",
+        "summary": "The internal/decision package provides a client interface for making AI-driven decisions using Clef or OpenAI models, handling state management and probabilistic choice resolution.",
+        "answers": {
+          "architecture": "The package owns the application logic layer for decision making, interacting with internal dependencies like `internal/metrics` to track usage. It exposes a `ClefClient` struct to encapsulate HTTP interactions and state management for `SystemOneRequest` and `QuestionResult` processing.",
+          "purpose": "The package solves the problem of integrating external AI decision engines into Go applications by abstracting client initialization and choice resolution. Its main entry point is the `NewClefClient` and `NewOpenAIDecisionClient` functions.",
+          "usage_and_gaps": "Usage involves initializing a client via `NewClefClient` or `NewOpenAIDecisionClient` and calling `DecideChoice`. Important gaps include untested exported functions like `NewClefClient` and a lack of testable Example functions for documentation verification."
+        },
+        "updated_at": "2026-12-14T13:55:47.924836188Z"
+      }
+    },
+    "pkg:internal/embeddings": {
+      "slice_id": "pkg:internal/embeddings",
+      "package_name": "embeddings",
+      "rel_dir": "internal/embeddings",
+      "ast_hash": "533f2d7e3a66",
+      "answer": {
+        "slice_id": "pkg:internal/embeddings",
+        "ast_hash": "533f2d7e3a66",
+        "summary": "The package provides utilities for embedding code chunks into vector spaces, indexing them, and performing semantic searches across Go packages and local workspaces.",
+        "answers": {
+          "architecture": "The package operates as a domain-specific layer responsible for chunking, embedding, and indexing. It interacts with internal dependencies (implied by the `internal/` prefix) for low-level operations like downloading ephemeral modules or parsing Go syntax, while exposing high-level interfaces like `Client` and `Index` for embedding and search logic.",
+          "purpose": "The package solves the problem of semantic code search by converting Go source code into vector embeddings and enabling similarity-based retrieval. Its main entry point is the `ExtractChunksFromDirectory` function, which parses source files into structured code chunks.",
+          "usage_and_gaps": "A minimal usage example involves creating a client with `NewClient`, extracting chunks via `ExtractChunksFromDirectory`, building an index with `BuildIndexes`, and searching with `Search`. Important behavior currently uncovered by tests includes the `Client.EmbedStrings`, `CosineSimilarity`, and `PackageInspector.DownloadEphemeral` methods, as well as the absence of any testable Example functions."
+        },
+        "updated_at": "2026-12-14T13:55:57.859185175Z"
+      }
+    },
+    "pkg:internal/lsp": {
+      "slice_id": "pkg:internal/lsp",
+      "package_name": "lsp",
+      "rel_dir": "internal/lsp",
+      "ast_hash": "1245702ae9c4",
+      "answer": {
+        "slice_id": "pkg:internal/lsp",
+        "ast_hash": "1245702ae9c4",
+        "summary": "The internal/lsp package provides an RPC-based client interface for interacting with the gopls language server via the Model Context Protocol (MCP), enabling tool invocation, code search, and diagnostics.",
+        "answers": {
+          "concurrency_caveats": "The `GoplsMCPClient` struct is not safe for concurrent use; methods should be called sequentially or protected by external synchronization.",
+          "purpose": "The package solves the problem of integrating the gopls language server into external tools via the MCP protocol. Its main entry point is the `StartGoplsMCP` function, which initializes the client.",
+          "usage_and_gaps": "Usage: `client, err := StartGoplsMCP(ctx, \".\")`. Important gaps: `StartGoplsMCP`, `CallTool`, `Search`, `FileContext`, `SymbolReferences`, `Diagnostics`, and `Restart` are untested exported methods, and no testable Example functions exist."
+        },
+        "updated_at": "2026-12-14T13:55:31.498214703Z"
+      }
+    },
+    "pkg:internal/mcp": {
+      "slice_id": "pkg:internal/mcp",
+      "package_name": "mcp",
+      "rel_dir": "internal/mcp",
+      "ast_hash": "d8623af2405a",
+      "answer": {
+        "slice_id": "pkg:internal/mcp",
+        "ast_hash": "d8623af2405a",
+        "summary": "The internal/mcp package provides an MCP (Model Context Protocol) server implementation for Go, enabling structured communication between LLMs and local development tools via stdio.",
+        "answers": {
+          "concurrency_caveats": "The `Server` struct is designed for single-threaded operation within a specific context. While it accepts `io.Reader` and `io.Writer` for stdio, the internal state management (e.g., `ActivePhase`, `VerifyFilter`) relies on context propagation rather than thread-safe locking, implying that concurrent calls to methods like `SendProgress` or `SetPhase` from different goroutines without proper context isolation may lead to race conditions.",
+          "purpose": "The package solves the problem of integrating LLMs with local Go development workflows by implementing an MCP server that exposes tools for code analysis, linting, and documentation. Its main entry point is the `NewServer` function, which initializes the server with a workspace directory and execution logic.",
+          "usage_and_gaps": "A minimal usage example involves creating a server with `NewServer` or `NewServerWithHandlers`, then calling `ServeStdio` to handle stdio-based RPC requests. Important behavior currently uncovered by tests includes the context propagation mechanisms for `VerifyFilter` and `ProgressReporter` via `ContextWithVerifyFilter` and `ContextWithProgressReporter`, as well as the state management in `Server.SetPhase` and `Server.SendToolsListChanged`. Additionally, `Server.SendProgress` and `NewServer` lack test coverage, and there are no testable Example functions to demonstrate usage patterns."
+        },
+        "updated_at": "2026-12-14T13:55:38.210790593Z"
+      }
+    },
+    "pkg:internal/metrics": {
+      "slice_id": "pkg:internal/metrics",
+      "package_name": "metrics",
+      "rel_dir": "internal/metrics",
+      "ast_hash": "d5190e3fad4d",
+      "answer": {
+        "slice_id": "pkg:internal/metrics",
+        "ast_hash": "d5190e3fad4d",
+        "summary": "The internal/metrics package provides a thread-safe tracker for recording and aggregating LLM usage statistics (tokens, duration) per service and model phase.",
+        "answers": {
+          "concurrency_caveats": "The `Tracker` struct is designed to be used concurrently. The `Record` method is safe for concurrent calls from multiple goroutines, while `GetSummary` and `FormatSummary` provide read-only access to aggregated data.",
+          "purpose": "This package solves the problem of tracking AI model usage metrics such as token counts and latency. Its main entry point is the `Tracker` type, instantiated via `NewTracker()` or accessed globally via `DefaultTracker`.",
+          "usage_and_gaps": "Usage: `t := NewTracker(); t.Record(\"svc\", \"phase\", 100, 50, 100ms); fmt.Println(t.FormatSummary())`. No testable Example functions are present, so usage patterns are not verified by the test suite."
+        },
+        "updated_at": "2026-12-14T13:55:42.781894862Z"
+      }
+    },
+    "pkg:internal/pkgs": {
+      "slice_id": "pkg:internal/pkgs",
+      "package_name": "pkgs",
+      "rel_dir": "internal/pkgs",
+      "ast_hash": "bb6b1a8fbb54",
+      "answer": {
+        "slice_id": "pkg:internal/pkgs",
+        "ast_hash": "bb6b1a8fbb54",
+        "summary": "The internal/pkgs package provides a modular system for discovering, indexing, and searching Go packages using BM25 and trigram similarity algorithms, integrating with GitHub and GitLab sources.",
+        "answers": {
+          "purpose": "The package solves the problem of automated Go package discovery and scoring by combining local workspace analysis with remote repository searches. Its main entry point is the `NewSearcher` function, which initializes a `Searcher` instance to orchestrate discovery workflows.",
+          "usage_and_gaps": "Usage: `s := NewSearcher(); report, err := s.Discover(ctx, \".\", \"net/http\", 10)`. Untested exported functions include `TrigramSimilarity`, `NewGitHubSearchClient`, `NewGitLabSearchClient`, `SanitizePackages`, and `ReadWorkspaceModules`. No testable Example functions exist."
+        },
+        "updated_at": "2026-12-14T13:55:51.971781621Z"
+      }
+    },
+    "pkg:internal/slm": {
+      "slice_id": "pkg:internal/slm",
+      "package_name": "slm",
+      "rel_dir": "internal/slm",
+      "ast_hash": "b4d4f4c8e849",
+      "answer": {
+        "slice_id": "pkg:internal/slm",
+        "ast_hash": "b4d4f4c8e849",
+        "summary": "The internal/slm package provides a client for interacting with the QwenCoder model to generate code based on natural language prompts.",
+        "answers": {
+          "architecture": "The package owns the application layer logic for constructing ChatCompletionRequest objects and parsing ChatCompletionResponse objects. It interacts with internal dependencies like internal/metrics by likely invoking them within the GenerateCode method to track usage or latency.",
+          "purpose": "The package solves the problem of generating code via an LLM by providing a client to send chat requests and receive completions. Its main entry point is the NewQwenCoderClient function.",
+          "usage_and_gaps": "A minimal usage example is: client := NewQwenCoderClient(endpoint, model); code, err := client.GenerateCode(systemPrompt, userPrompt). There are no testable Example* functions, so the GenerateCode behavior and error handling are currently uncovered by tests."
+        },
+        "updated_at": "2026-12-14T13:56:01.891542487Z"
+      }
+    }
+  }
+}

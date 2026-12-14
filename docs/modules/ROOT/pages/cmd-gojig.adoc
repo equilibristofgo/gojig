@@ -1,0 +1,19 @@
+= Package `main`
+:gojig-slice: pkg:cmd/gojig
+:gojig-ast-hash: 27e36f42e6f3
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The cmd/gojig package serves as the main entry point for the gojig CLI tool, orchestrating the execution of internal agent, decision, LSP, MCP, metrics, and SLM components.
+
+== Architecture & Layer Boundaries
+
+The package acts as the orchestration layer, importing internal dependencies (internal/agent, internal/decision, internal/lsp, internal/mcp, internal/metrics, internal/slm) to initialize and run the core logic, while owning the CLI entry point and argument parsing.
+
+== Usage & Verification Notes
+
+Usage: Run `go run ./cmd/gojig`. There are no testable Example* functions, so usage patterns are not verified by tests.
+
+include::partial$cmd-gojig-facts.adoc[]

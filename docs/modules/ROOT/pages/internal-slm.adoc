@@ -1,0 +1,19 @@
+= Package `slm`
+:gojig-slice: pkg:internal/slm
+:gojig-ast-hash: b4d4f4c8e849
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/slm package provides a client for interacting with the QwenCoder model to generate code based on natural language prompts.
+
+== Architecture & Layer Boundaries
+
+The package owns the application layer logic for constructing ChatCompletionRequest objects and parsing ChatCompletionResponse objects. It interacts with internal dependencies like internal/metrics by likely invoking them within the GenerateCode method to track usage or latency.
+
+== Usage & Verification Notes
+
+A minimal usage example is: client := NewQwenCoderClient(endpoint, model); code, err := client.GenerateCode(systemPrompt, userPrompt). There are no testable Example* functions, so the GenerateCode behavior and error handling are currently uncovered by tests.
+
+include::partial$internal-slm-facts.adoc[]

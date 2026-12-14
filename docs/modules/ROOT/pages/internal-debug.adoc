@@ -1,0 +1,19 @@
+= Package `debug`
+:gojig-slice: pkg:internal/debug
+:gojig-ast-hash: bf69de7c12b2
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/debug package provides a mechanism to capture and format runtime snapshots of Go programs, including variable states and call stacks, primarily for testing and debugging purposes.
+
+== Concurrency & Caveats
+
+The `CaptureTestSnapshot` function accepts a `context.Context`, implying it may spawn goroutines for concurrent operations. However, without explicit documentation on cancellation or synchronization primitives, concurrency guarantees are undefined and dependent on internal implementation details.
+
+== Usage & Verification Notes
+
+Usage: `snapshot, err := debug.CaptureTestSnapshot(ctx, debug.OneShotSession{TargetDir: ".", TestName: "test", File: "main.go", Line: 10})`. Since there are no testable Example* functions, there are no verified usage examples in the test suite, and the behavior of error handling or context propagation remains untested.
+
+include::partial$internal-debug-facts.adoc[]

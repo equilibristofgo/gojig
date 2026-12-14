@@ -1,0 +1,19 @@
+= Package `mcp`
+:gojig-slice: pkg:internal/mcp
+:gojig-ast-hash: d8623af2405a
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/mcp package provides an MCP (Model Context Protocol) server implementation for Go, enabling structured communication between LLMs and local development tools via stdio.
+
+== Concurrency & Caveats
+
+The `Server` struct is designed for single-threaded operation within a specific context. While it accepts `io.Reader` and `io.Writer` for stdio, the internal state management (e.g., `ActivePhase`, `VerifyFilter`) relies on context propagation rather than thread-safe locking, implying that concurrent calls to methods like `SendProgress` or `SetPhase` from different goroutines without proper context isolation may lead to race conditions.
+
+== Usage & Verification Notes
+
+A minimal usage example involves creating a server with `NewServer` or `NewServerWithHandlers`, then calling `ServeStdio` to handle stdio-based RPC requests. Important behavior currently uncovered by tests includes the context propagation mechanisms for `VerifyFilter` and `ProgressReporter` via `ContextWithVerifyFilter` and `ContextWithProgressReporter`, as well as the state management in `Server.SetPhase` and `Server.SendToolsListChanged`. Additionally, `Server.SendProgress` and `NewServer` lack test coverage, and there are no testable Example functions to demonstrate usage patterns.
+
+include::partial$internal-mcp-facts.adoc[]

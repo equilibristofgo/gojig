@@ -178,7 +178,7 @@ func ScanWorkspaceDocSlices(workspaceDir string) ([]DocSlice, error) {
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if path != absRoot && (strings.HasPrefix(name, ".") || name == "vendor" || name == "node_modules" || name == "docs") {
+			if path != absRoot && (strings.HasPrefix(name, ".") || name == "vendor" || name == "node_modules" || name == "docs" || name == "sandboxes") {
 				return filepath.SkipDir
 			}
 			return nil

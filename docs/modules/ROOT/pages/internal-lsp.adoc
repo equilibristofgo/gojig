@@ -1,0 +1,19 @@
+= Package `lsp`
+:gojig-slice: pkg:internal/lsp
+:gojig-ast-hash: 1245702ae9c4
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/lsp package provides an RPC-based client interface for interacting with the gopls language server via the Model Context Protocol (MCP), enabling tool invocation, code search, and diagnostics.
+
+== Concurrency & Caveats
+
+The `GoplsMCPClient` struct is not safe for concurrent use; methods should be called sequentially or protected by external synchronization.
+
+== Usage & Verification Notes
+
+Usage: `client, err := StartGoplsMCP(ctx, ".")`. Important gaps: `StartGoplsMCP`, `CallTool`, `Search`, `FileContext`, `SymbolReferences`, `Diagnostics`, and `Restart` are untested exported methods, and no testable Example functions exist.
+
+include::partial$internal-lsp-facts.adoc[]

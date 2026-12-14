@@ -1,0 +1,19 @@
+= Package `metrics`
+:gojig-slice: pkg:internal/metrics
+:gojig-ast-hash: d5190e3fad4d
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The internal/metrics package provides a thread-safe tracker for recording and aggregating LLM usage statistics (tokens, duration) per service and model phase.
+
+== Concurrency & Caveats
+
+The `Tracker` struct is designed to be used concurrently. The `Record` method is safe for concurrent calls from multiple goroutines, while `GetSummary` and `FormatSummary` provide read-only access to aggregated data.
+
+== Usage & Verification Notes
+
+Usage: `t := NewTracker(); t.Record("svc", "phase", 100, 50, 100ms); fmt.Println(t.FormatSummary())`. No testable Example functions are present, so usage patterns are not verified by the test suite.
+
+include::partial$internal-metrics-facts.adoc[]

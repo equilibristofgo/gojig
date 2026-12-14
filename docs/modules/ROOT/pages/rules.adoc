@@ -1,0 +1,14 @@
+= gojig — Architecture Rules (Executable ADRs)
+:gojig-generated: true
+:toc:
+
+Every `ruleguard` rule under `.clef/*.go` is an **executable Architecture Decision Record (ADR)**: enforced at **0 LLM tokens** in Phase 3 until violated.
+
+[cols="2,2,4,4", options="header"]
+|===
+| Rule | Source | Rationale (Doc Comment) | Prescriptive Diagnostic (`Report`)
+
+| `requireGuardrailExplanation` | https://github.com/equilibristofgo/gojig/blob/main/.clef/harness_rules.go#L9[`.clef/harness_rules.go:9`,window=_blank] | requireGuardrailExplanation enforces that every GuardrailSpec literal declares Category, FlowLabel, and free-text Explanation so visual docs (Mermaid + HTML) stay complete. | harness docs: every GuardrailSpec must define Category, FlowLabel, and Explanation so visual docs stay complete. Canonical example: internal/agent/explain.go
+| `requirePlaybookExamples` | https://github.com/equilibristofgo/gojig/blob/main/.clef/harness_rules.go#L16[`.clef/harness_rules.go:16`,window=_blank] | requirePlaybookExamples enforces that every WorkflowPlaybook includes concrete CLI and MCP examples. | harness docs: every WorkflowPlaybook must include CLIExample and MCPExample. Canonical example: internal/agent/explain.go
+| `requireFlagUsageText` | https://github.com/equilibristofgo/gojig/blob/main/.clef/harness_rules.go#L23[`.clef/harness_rules.go:23`,window=_blank] | requireFlagUsageText forbids registering CLI flags with an empty help description. | cli docs: CLI flags must include a descriptive help string for --help. Canonical example: cmd/gojig/main.go
+|===

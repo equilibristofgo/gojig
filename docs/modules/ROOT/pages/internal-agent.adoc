@@ -1,0 +1,23 @@
+= Package `agent`
+:gojig-slice: pkg:internal/agent
+:gojig-ast-hash: 3e0eaa2f52cf
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The `internal/agent` package provides a comprehensive suite of tools for Go code quality assurance, including linting, contract auditing, coverage analysis, and automated documentation generation.
+
+== Concurrency & Caveats
+
+The `ExecutionTrace` type is designed to be thread-safe for concurrent recording of verification events, allowing multiple goroutines to log their execution context without data races.
+
+== Architecture & Layer Boundaries
+
+The package acts as a central orchestration layer that delegates specific tasks to internal dependencies: `internal/debug` for logging, `internal/decision` for workflow logic, `internal/embeddings` for semantic analysis, `internal/lsp` for language server integration, `internal/mcp` for model context, `internal/metrics` for performance tracking, `internal/pkgs` for package management, and `internal/slm` for stateless logic. It owns the responsibility of coordinating these services to provide a unified agent interface.
+
+== Usage & Verification Notes
+
+Usage: `orchestrator := agent.NewOrchestrator(); err := orchestrator.RunGoal(ctx, "optimize code"); if err != nil { log.Fatal(err) }`. Important gaps include untested exported functions for baseline management (`HasBaseline`, `SnapshotBaseline`, `ShrinkBaseline`), contract auditing (`CheckOpenAPIContracts`, `CheckAsyncAPIContracts`, `CheckDatabaseSafety`, `ScanWorkspaceSecrets`, `CheckBenchRegression`), coverage analysis (`AnalyzeCoverage`, `AnalyzeCoverageReport`, `FormatUncoveredPrompt`), documentation (`RenderAntoraDocs`, `AutoDocumentWorkspace`), and various utility functions for linting, fuzzing, and transaction management.
+
+include::partial$internal-agent-facts.adoc[]

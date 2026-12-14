@@ -1,0 +1,19 @@
+= Package `main`
+:gojig-slice: pkg:cmd/ovms-tool-proxy
+:gojig-ast-hash: 09210b6b6575
+:gojig-status: fresh
+:toc:
+
+== Overview
+
+The cmd/ovms-tool-proxy package provides the main entry point for the OVMs Tool Proxy application, which acts as an HTTP gateway to forward requests to backend services.
+
+== HTTP Endpoints & Payloads
+
+The package defines HTTP routes via ast.FuncLit structures. It returns http.StatusOK for successful requests, http.StatusBadRequest for invalid input, http.StatusBadGateway for upstream failures, and http.StatusInternalServerError for unexpected errors.
+
+== Usage & Verification Notes
+
+Usage requires running the binary with appropriate flags. No testable Example functions are present, so integration testing is required to verify behavior.
+
+include::partial$cmd-ovms-tool-proxy-facts.adoc[]
