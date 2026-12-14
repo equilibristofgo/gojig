@@ -492,6 +492,34 @@ func main() {
 				b, err := json.MarshalIndent(report, "", "  ")
 				return string(b), err
 			},
+			DocAutoFn: func(ctx context.Context, outDir, moduleName string) (string, error) {
+				if outDir == "" {
+					outDir = docOutFlag
+				}
+				if moduleName == "" {
+					moduleName = docModuleFlag
+				}
+				summary, err := agent.AutoDocumentWorkspace(targetWorkspace, agent.AutoDocOptions{
+					OutDir:     outDir,
+					ModuleName: moduleName,
+				})
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(summary, "", "  ")
+				return string(b), err
+			},
+			AnalyzeCoverageFn: func(ctx context.Context, pkgPattern string) (string, error) {
+				if pkgPattern == "" {
+					pkgPattern = "./..."
+				}
+				report, err := agent.AnalyzeCoverageReport(ctx, targetWorkspace, pkgPattern)
+				if err != nil {
+					return "", err
+				}
+				b, err := json.MarshalIndent(report, "", "  ")
+				return string(b), err
+			},
 		}
 		server := mcp.NewServerWithHandlers(targetWorkspace, handlers)
 		// MCP stdio servers are long-lived IDE processes; never bind them to the 5-minute CLI timeout.
@@ -575,11 +603,11 @@ func printCLIUsage() {
 	}{
 		{
 			title: "Core & MCP Server",
-			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "human", "vanilla"},
+			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "auto-commit", "human", "vanilla"},
 		},
 		{
 			title: "Live Introspection & Visual Docs (0 LLM tokens)",
-			names: []string{"explain", "explain-scope", "explain-format", "explain-out", "doc-next", "doc-commit", "doc-render", "doc-out", "doc-module"},
+			names: []string{"explain", "explain-scope", "explain-format", "explain-out", "doc-next", "doc-commit", "doc-auto", "doc-render", "doc-out", "doc-module"},
 		},
 		{
 			title: "Contracts, Security & PR Delivery (0 LLM tokens)",

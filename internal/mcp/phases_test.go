@@ -50,8 +50,8 @@ func TestDynamicMCPPhasesReduceSchemaFootprint(t *testing.T) {
 	})
 	buildBytes, _ := json.Marshal(respBuild.Result)
 	buildTools := respBuild.Result.(map[string]interface{})["tools"].([]map[string]interface{})
-	if len(buildTools) != 6 {
-		t.Fatalf("expected 6 compact tools in 'build' phase, got %d", len(buildTools))
+	if len(buildTools) != 7 {
+		t.Fatalf("expected 7 compact tools in 'build' phase, got %d", len(buildTools))
 	}
 	reductionPct := 100.0 * (1.0 - float64(len(buildBytes))/float64(len(allBytes)))
 	if reductionPct < 60.0 {

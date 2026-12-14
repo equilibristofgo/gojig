@@ -64,8 +64,10 @@ type WorkflowHandlers struct {
 	BaselineSnapshotFn func(ctx context.Context) (string, error)
 	MineConventionsFn  func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error)
 	ExplainHarnessFn   func(ctx context.Context, scope, format string) (string, error)
-	DocNextSliceFn     func(ctx context.Context) (string, error)
-	DocCommitSliceFn   func(ctx context.Context, answerJSON string, renderAntora bool) (string, error)
+	DocNextSliceFn      func(ctx context.Context) (string, error)
+	DocCommitSliceFn    func(ctx context.Context, answerJSON string, renderAntora bool) (string, error)
+	DocAutoFn           func(ctx context.Context, outDir, moduleName string) (string, error)
+	AnalyzeCoverageFn   func(ctx context.Context, pkgPattern string) (string, error)
 	AuditContractsFn    func(ctx context.Context) (string, error)
 	GenerateContractsFn func(ctx context.Context, enforceRules bool) (string, error)
 	InitWorkspaceFn     func(ctx context.Context) (string, error)
@@ -110,18 +112,20 @@ func phaseToolAllowlist(phase string) map[string]bool {
 			"go_guide":                true,
 			"go_set_phase":            true,
 			"go_verify_and_autofix":   true,
+			"go_analyze_coverage":     true,
 			"go_search_relative_code": true,
 			"go_debug_snapshot":       true,
 			"go_add_style_rule":       true,
 		}
 	case "delivery":
 		return map[string]bool{
-			"go_guide":           true,
-			"go_set_phase":       true,
-			"go_doc_next_slice":  true,
+			"go_guide":            true,
+			"go_set_phase":        true,
+			"go_doc_next_slice":   true,
 			"go_doc_commit_slice": true,
-			"go_audit_contracts": true,
-			"go_prepare_pr":      true,
+			"go_doc_auto":         true,
+			"go_audit_contracts":  true,
+			"go_prepare_pr":       true,
 		}
 	default:
 		return nil // nil => expose all tools
@@ -630,6 +634,36 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				},
 			},
 			{
+				"name":        "go_doc_auto",
+				"description": "[Living Docs Batch Generator] Automatically documents all missing/stale Go packages via local SLM_ENDPOINT (JSON-constrained + dead-symbol self-heal) and renders Antora AsciiDoc docs in one call.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"out_dir": map[string]interface{}{
+							"type":        "string",
+							"description": "Antora output directory relative to workspace (default: 'docs').",
+						},
+						"module_name": map[string]interface{}{
+							"type":        "string",
+							"description": "Antora module name (default: 'ROOT'; e.g. 'tech' or 'tech-shop').",
+						},
+					},
+				},
+			},
+			{
+				"name":        "go_analyze_coverage",
+				"description": "[Coverage Analysis: Read-Only, 0 Tokens] Runs go test -coverprofile across the workspace (or package pattern) and returns statement coverage % plus top uncovered code blocks (skipping generated.go).",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"pkg": map[string]interface{}{
+							"type":        "string",
+							"description": "Go package pattern (default: './...', e.g. './billing/...').",
+						},
+					},
+				},
+			},
+			{
 				"name":        "go_audit_contracts",
 				"description": "[Contracts, Security & Perf Audit: Read-Only, 0 Tokens] Audits OpenAPI 3.x route drift, database/sql injection & rows.Close() safety, hardcoded secrets, and benchmark regressions.",
 				"inputSchema": map[string]interface{}{
@@ -915,6 +949,23 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 					renderAntora = v
 				}
 				output, err = s.handlers.DocCommitSliceFn(toolCtx, answerJSON, renderAntora)
+			}
+
+		case "go_doc_auto":
+			if s.handlers.DocAutoFn == nil {
+				err = fmt.Errorf("go_doc_auto handler not configured")
+			} else {
+				outDir, _ := params.Arguments["out_dir"].(string)
+				moduleName, _ := params.Arguments["module_name"].(string)
+				output, err = s.handlers.DocAutoFn(toolCtx, outDir, moduleName)
+			}
+
+		case "go_analyze_coverage":
+			if s.handlers.AnalyzeCoverageFn == nil {
+				err = fmt.Errorf("go_analyze_coverage handler not configured")
+			} else {
+				pkg, _ := params.Arguments["pkg"].(string)
+				output, err = s.handlers.AnalyzeCoverageFn(toolCtx, pkg)
 			}
 
 		case "go_audit_contracts":
