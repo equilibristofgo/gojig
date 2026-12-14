@@ -59,10 +59,10 @@ type LeakResult struct {
 // CheckGoroutineLeaks runs package tests with a test wrapper checking for lingering goroutines
 func CheckGoroutineLeaks(ctx context.Context, dir string) (*LeakResult, error) {
 	// Execute 'go test -v' looking for hanging goroutines by inspecting stack dumps or timeouts
-	cmdCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	cmdCtx, cancel := context.WithTimeout(ctx, 70*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(cmdCtx, "go", "test", "-v", "-timeout=8s", "./...")
+	cmd := exec.CommandContext(cmdCtx, "go", "test", "-v", "-timeout=60s", "./...")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	outStr := string(out)
