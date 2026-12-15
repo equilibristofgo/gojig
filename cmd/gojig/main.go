@@ -38,6 +38,7 @@ func main() {
 	var relativeFlag string
 	var targetTypeFlag string
 	var serveMCPFlag bool
+	var listToolsFlag bool
 	var mcpPhaseFlag string
 	var vanillaFlag bool
 	var humanFlag bool
@@ -80,6 +81,7 @@ func main() {
 	flag.StringVar(&relativeFlag, "relative", "", "Level 0 workspace search: find domain-proximate functions/types in your repo (embeddings or BM25/trigram)")
 	flag.StringVar(&targetTypeFlag, "target-type", "", "Optional Go struct/interface name to scope -relative proximity search (e.g. 'Task', 'AlertProvider')")
 	flag.BoolVar(&serveMCPFlag, "serve-mcp", false, "Run gojig as a JSON-RPC MCP stdio server for Continue.dev, Cursor, Roo Code, or other AI agents")
+	flag.BoolVar(&listToolsFlag, "list-tools", false, "List all MCP tools exposed by gojig and their count (JSON)")
 	flag.StringVar(&mcpPhaseFlag, "mcp-phase", "", "Optional initial MCP tool phase to save context tokens: 'design', 'build', 'delivery', or 'all' (overrides GOJIG_MCP_PHASE)")
 	flag.BoolVar(&vanillaFlag, "vanilla", false, "Benchmark baseline: direct whole-file LLM prompt without gopls, Delve, or deterministic guardrails")
 	flag.BoolVar(&humanFlag, "human", false, "Human-in-the-loop mode: generates surgical prompt file so the developer edits manually at 0 LLM tokens")
@@ -457,6 +459,28 @@ func main() {
 	if mcpPhaseFlag != "" {
 		_ = os.Setenv("GOJIG_MCP_PHASE", mcpPhaseFlag)
 	}
+	if listToolsFlag {
+		var outBuf strings.Builder
+		srv := mcp.NewServerWithHandlers(targetWorkspace, mcp.WorkflowHandlers{})
+		_ = srv.ServeStdio(context.Background(), strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`+"\n"), &outBuf)
+		var resp struct {
+			Result struct {
+				Tools []map[string]any `json:"tools"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(outBuf.String()), &resp); err != nil {
+			fmt.Fprintf(os.Stderr, "failed to list MCP tools: %v\n", err)
+			os.Exit(1)
+		}
+		out := map[string]any{
+			"count": len(resp.Result.Tools),
+			"tools": resp.Result.Tools,
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(out)
+		return
+	}
 	if serveMCPFlag {
 		fmt.Fprintf(os.Stderr, "🚀 [MCP SERVER] gojig listening on stdio (workspace: %s)...\n", targetWorkspace)
 		handlers := mcp.WorkflowHandlers{
@@ -663,7 +687,7 @@ func printCLIUsage() {
 	}{
 		{
 			title: "Core & MCP Server",
-			names: []string{"workspace", "goal", "serve-mcp", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "auto-commit", "human", "vanilla"},
+			names: []string{"workspace", "goal", "serve-mcp", "list-tools", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "auto-commit", "human", "vanilla"},
 		},
 		{
 			title: "Live Introspection & Visual Docs (0 LLM tokens)",
