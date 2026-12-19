@@ -31,6 +31,23 @@ go build -o bin/gojig ./cmd/gojig
   ./status_services.sh
   ```
 
+### Install a released build
+
+Pushing a `vX.Y.Z` tag runs the GitHub Actions release workflow. It tests the
+module and attaches Linux/macOS binaries for amd64 and arm64 to a GitHub
+Release. Windows binaries are not currently built because process management
+uses Unix-specific syscalls.
+
+Install the Go module directly (Go 1.26 or newer):
+```bash
+go install github.com/equilibristofgo/gojig/cmd/gojig@v1.0.0
+```
+
+The `gojig -init` Continue config points to the installed executable, so the
+MCP server runs from the released version rather than a source checkout. It
+captures absolute executable and workspace paths; rerun `-init` on each
+machine rather than sharing the generated config unchanged.
+
 ---
 
 ## 🏗️ Pipeline Architecture
@@ -159,9 +176,19 @@ Run `gojig` as a standard **MCP stdio server** using `-serve-mcp`:
 8. `go_inspect_package`: Extracts canonical exported AST signatures from an external Go package.
 9. `go_search_relative_code`: Finds related functions, interfaces, and types in the current workspace.
 
-### Continue.dev (VS Code / JetBrains)
-Add to `~/.continue/config.yaml` or `.continue/config.yaml`:
+### Continue.dev (VS Code)
+Run `gojig -init` in the target repository. This creates the workspace-scoped
+`.continue/mcpServers/gojig.yaml` and does not overwrite an existing Continue
+config. To also configure Roo Code, opt in explicitly:
+```bash
+gojig -init -init-roo
+```
+
+For manual Continue setup, create `.continue/mcpServers/gojig.yaml`:
 ```yaml
+name: gojig
+version: 1.0.0
+schema: v1
 mcpServers:
   - name: gojig
     command: /path/to/gojig/bin/gojig

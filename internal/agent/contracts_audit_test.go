@@ -144,12 +144,49 @@ func TestContractFirstRulesAndInitWorkspace(t *testing.T) {
 		t.Errorf("expected both OpenAPI and sqlc rules in contract_first.go:\n%s", string(ruleBytes))
 	}
 
-	initRep, err := InitWorkspace(context.Background(), dir)
+	initRep, err := InitWorkspace(context.Background(), dir, false)
 	if err != nil {
 		t.Fatalf("InitWorkspace failed: %v", err)
 	}
+	continueConfigPath := filepath.Join(dir, ".continue", "mcpServers", "gojig.yaml")
+	continueConfig, err := os.ReadFile(continueConfigPath)
+	if err != nil {
+		t.Fatalf("expected Continue MCP config to be created: %v", err)
+	}
+	if !strings.Contains(string(continueConfig), "schema: v1") || !strings.Contains(string(continueConfig), dir) {
+		t.Errorf("expected Continue MCP config to include schema and workspace path:\n%s", continueConfig)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".roo", "mcp.json")); !os.IsNotExist(err) {
+		t.Errorf("did not expect Roo MCP config by default, stat error: %v", err)
+	}
+	rooRep, err := InitWorkspace(context.Background(), dir, true)
+	if err != nil {
+		t.Fatalf("InitWorkspace with Roo enabled failed: %v", err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, ".roo", "mcp.json")); err != nil {
-		t.Errorf("expected .roo/mcp.json to be created: %v", err)
+		t.Errorf("expected .roo/mcp.json when Roo is enabled: %v", err)
+	}
+	if !strings.Contains(strings.Join(rooRep.PreservedFiles, ","), ".continue/mcpServers/gojig.yaml") {
+		t.Errorf("expected Continue config to be preserved on second init, got %+v", rooRep.PreservedFiles)
+	}
+	rooConfigPath := filepath.Join(dir, ".roo", "mcp.json")
+	rooConfigBefore, err := os.ReadFile(rooConfigPath)
+	if err != nil {
+		t.Fatalf("read generated Roo MCP config: %v", err)
+	}
+	repeatedInit, err := InitWorkspace(context.Background(), dir, true)
+	if err != nil {
+		t.Fatalf("repeated InitWorkspace with Roo enabled failed: %v", err)
+	}
+	if !strings.Contains(strings.Join(repeatedInit.PreservedFiles, ","), ".roo/mcp.json") {
+		t.Errorf("expected existing Roo config to be preserved, got %+v", repeatedInit.PreservedFiles)
+	}
+	rooConfigAfter, err := os.ReadFile(rooConfigPath)
+	if err != nil {
+		t.Fatalf("reread Roo MCP config: %v", err)
+	}
+	if string(rooConfigAfter) != string(rooConfigBefore) {
+		t.Errorf("expected existing Roo MCP config to remain unchanged")
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".clef", "repo-map.md")); err != nil {
 		t.Errorf("expected .clef/repo-map.md to be created: %v", err)

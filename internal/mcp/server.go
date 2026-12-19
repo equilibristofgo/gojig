@@ -51,19 +51,19 @@ func GetProgressReporter(ctx context.Context) ProgressReporter {
 }
 
 type WorkflowHandlers struct {
-	ImplementFn func(ctx context.Context, goal string) (string, error)
-	PlanFn      func(ctx context.Context, goal string) (string, error)
-	ApplyFn     func(ctx context.Context, planJSON string) (string, error)
-	VerifyFn    func(ctx context.Context) (string, error)
-	DebugFn     func(ctx context.Context, testName, file string, line int) (string, error)
-	DiscoverFn         func(ctx context.Context, query string, limit int) (string, error)
-	InspectFn          func(ctx context.Context, modulePath, query string, topK int) (string, error)
-	RelativeFn         func(ctx context.Context, query, targetType string, limit int) (string, error)
-	AddStyleRuleFn     func(ctx context.Context, linter, ruleguardName, ruleguardPattern, ruleguardWhere, ruleguardMessage, ruleguardFile, canonicalExample string) (string, error)
-	LintPresetFn       func(ctx context.Context, preset string, writeConfig bool) (string, error)
-	BaselineSnapshotFn func(ctx context.Context) (string, error)
-	MineConventionsFn  func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error)
-	ExplainHarnessFn   func(ctx context.Context, scope, format string) (string, error)
+	ImplementFn         func(ctx context.Context, goal string) (string, error)
+	PlanFn              func(ctx context.Context, goal string) (string, error)
+	ApplyFn             func(ctx context.Context, planJSON string) (string, error)
+	VerifyFn            func(ctx context.Context) (string, error)
+	DebugFn             func(ctx context.Context, testName, file string, line int) (string, error)
+	DiscoverFn          func(ctx context.Context, query string, limit int) (string, error)
+	InspectFn           func(ctx context.Context, modulePath, query string, topK int) (string, error)
+	RelativeFn          func(ctx context.Context, query, targetType string, limit int) (string, error)
+	AddStyleRuleFn      func(ctx context.Context, linter, ruleguardName, ruleguardPattern, ruleguardWhere, ruleguardMessage, ruleguardFile, canonicalExample string) (string, error)
+	LintPresetFn        func(ctx context.Context, preset string, writeConfig bool) (string, error)
+	BaselineSnapshotFn  func(ctx context.Context) (string, error)
+	MineConventionsFn   func(ctx context.Context, applyApproved []string, createBaseline bool) (string, error)
+	ExplainHarnessFn    func(ctx context.Context, scope, format string) (string, error)
 	DocNextSliceFn      func(ctx context.Context) (string, error)
 	DocCommitSliceFn    func(ctx context.Context, answerJSON string, renderAntora bool) (string, error)
 	DocAutoFn           func(ctx context.Context, outDir, moduleName string) (string, error)
@@ -71,7 +71,7 @@ type WorkflowHandlers struct {
 	SQLTraceFn          func(ctx context.Context, upstream, pkgPattern, testRun, outPath string) (string, error)
 	AuditContractsFn    func(ctx context.Context) (string, error)
 	GenerateContractsFn func(ctx context.Context, enforceRules bool) (string, error)
-	InitWorkspaceFn     func(ctx context.Context) (string, error)
+	InitWorkspaceFn     func(ctx context.Context, includeRoo bool) (string, error)
 	PreparePRFn         func(ctx context.Context, title string) (string, error)
 }
 
@@ -713,10 +713,15 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			},
 			{
 				"name":        "go_init_workspace",
-				"description": "[New Repo Quickstart: 0 Tokens] Non-destructively bootstraps gojig in a Go repository: probes PATH binaries, writes .roo/mcp.json (if absent), sets default lint preset, generates .clef/repo-map.md, and prints onboarding steps.",
+				"description": "[New Repo Quickstart: 0 Tokens] Non-destructively bootstraps gojig in a Go repository: configures Continue by default, optionally configures Roo Code, sets the default lint preset, and generates .clef/repo-map.md.",
 				"inputSchema": map[string]interface{}{
-					"type":       "object",
-					"properties": map[string]interface{}{},
+					"type": "object",
+					"properties": map[string]interface{}{
+						"include_roo": map[string]interface{}{
+							"type":        "boolean",
+							"description": "Also create .roo/mcp.json when true.",
+						},
+					},
 				},
 			},
 			{
@@ -1025,7 +1030,8 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			if s.handlers.InitWorkspaceFn == nil {
 				err = fmt.Errorf("go_init_workspace handler not configured")
 			} else {
-				output, err = s.handlers.InitWorkspaceFn(toolCtx)
+				includeRoo, _ := params.Arguments["include_roo"].(bool)
+				output, err = s.handlers.InitWorkspaceFn(toolCtx, includeRoo)
 			}
 
 		case "go_prepare_pr":

@@ -174,17 +174,17 @@ type Guardrail interface {
 
 // GuardrailSpec declaratively describes one internal mechanism of gojig and probes its live status.
 type GuardrailSpec struct {
-	ID             string          `json:"id"`
-	Phase          HarnessPhase    `json:"phase"`
-	Order          int             `json:"order"`
-	Category       string          `json:"category"`
-	Name           string          `json:"name"`
-	FlowLabel      string          `json:"flow_label"`
-	WhatItProtects string          `json:"what_it_protects"`
-	Explanation    string          `json:"explanation,omitempty"`
-	ZeroToken      bool            `json:"zero_token"`
-	Status         GuardrailStatus `json:"status"`
-	Detail         string          `json:"detail"`
+	ID             string                                                                                                `json:"id"`
+	Phase          HarnessPhase                                                                                          `json:"phase"`
+	Order          int                                                                                                   `json:"order"`
+	Category       string                                                                                                `json:"category"`
+	Name           string                                                                                                `json:"name"`
+	FlowLabel      string                                                                                                `json:"flow_label"`
+	WhatItProtects string                                                                                                `json:"what_it_protects"`
+	Explanation    string                                                                                                `json:"explanation,omitempty"`
+	ZeroToken      bool                                                                                                  `json:"zero_token"`
+	Status         GuardrailStatus                                                                                       `json:"status"`
+	Detail         string                                                                                                `json:"detail"`
 	Probe          func(ctx context.Context, workspaceDir string, env *workspaceProbeSnapshot) (GuardrailStatus, string) `json:"-"`
 }
 
@@ -809,7 +809,7 @@ func DefaultToolCatalog() []ToolCatalogEntry {
 		{Name: "go_sql_trace", Category: "Runtime Debug", Purpose: "Starts an ephemeral transparent Postgres v3 wire proxy around Go DB/E2E tests to capture exact SQL, params, SQLSTATE/constraints, N+1 loops, slow queries, and uncommitted transactions at 0 tokens."},
 		{Name: "go_audit_contracts", Category: "Contracts & Security", Purpose: "Runs deterministic 0-token delivery checks: OpenAPI route drift, SQL injection/SELECT */rows.Close() safety, secret scanning, and benchmark regressions."},
 		{Name: "go_generate_contracts", Category: "Contracts & Security", Purpose: "Runs 0-token OpenAPI (oapi-codegen/go generate) and SQL (sqlc generate) codegen and optionally installs .clef/contract_first.go ruleguard walls."},
-		{Name: "go_init_workspace", Category: "Onboarding", Purpose: "Bootstraps gojig non-destructively in any Go repo: probes binaries, writes .roo/mcp.json (if absent), sets lint preset, and generates .clef/repo-map.md."},
+		{Name: "go_init_workspace", Category: "Onboarding", Purpose: "Bootstraps gojig non-destructively in any Go repo: configures Continue by default, optionally configures Roo Code, sets the default lint preset, and generates .clef/repo-map.md."},
 		{Name: "go_prepare_pr", Category: "Delivery", Purpose: "Verifies go vet, go test -race, secret scan, and living-docs freshness to draft an evidence-backed Pull Request with mandatory human sign-off."},
 		{Name: "go_set_phase", Category: "Context Router", Purpose: "Switches active MCP tool phase ('design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed to cut schema token overhead by ~65% on local 12 GB VRAM models."},
 		{Name: "go_guide", Category: "Context Router", Purpose: "Natural-language 0-token router: describe your goal in plain Spanish/English, automatically activates the optimal MCP phase, and returns playbook + HATEOAS NEXT_STEP."},

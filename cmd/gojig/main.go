@@ -60,6 +60,7 @@ func main() {
 	var docModuleFlag string
 	var autoCommitFlag bool
 	var initFlag bool
+	var initRooFlag bool
 	var verifyFlag bool
 	var testRunFlag string
 	var coverageFlag bool
@@ -102,7 +103,8 @@ func main() {
 	flag.StringVar(&docOutFlag, "doc-out", "docs", "Output directory for Antora docs relative to workspace (default: 'docs'; preserves existing antora.yml)")
 	flag.StringVar(&docModuleFlag, "doc-module", "ROOT", "Antora module name for generated docs (default: 'ROOT'; use e.g. 'tech' to avoid touching existing ROOT docs)")
 	flag.BoolVar(&autoCommitFlag, "auto-commit", false, "Automatically create a git commit when an agent goal passes Phase 3 verification (default: false, keeps edits in working tree)")
-	flag.BoolVar(&initFlag, "init", false, "Bootstrap gojig non-destructively in a new/legacy Go repo (0 LLM tokens): probe binaries, create .roo/mcp.json, set lint preset, generate .clef/repo-map.md")
+	flag.BoolVar(&initFlag, "init", false, "Bootstrap gojig non-destructively: configure Continue, set lint preset, generate .clef/repo-map.md")
+	flag.BoolVar(&initRooFlag, "init-roo", false, "Also create .roo/mcp.json when used with -init")
 	flag.BoolVar(&verifyFlag, "verify", false, "Run Phase 3 deterministic verification ladder (0 LLM tokens): go build, go vet, ruleguard, and go test -v -race with idle watchdog")
 	flag.StringVar(&testRunFlag, "test-run", "", "Optional -run regex filter for go test during -verify (e.g. 'TestAdminHandlers')")
 	flag.BoolVar(&coverageFlag, "coverage", false, "Analyze Go statement coverage and top uncovered blocks (0 LLM tokens, skips generated.go)")
@@ -247,7 +249,7 @@ func main() {
 		return
 	}
 	if initFlag {
-		report, err := agent.InitWorkspace(ctx, targetWorkspace)
+		report, err := agent.InitWorkspace(ctx, targetWorkspace, initRooFlag)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "❌ Init workspace error: %v\n", err)
 			os.Exit(1)
@@ -552,8 +554,8 @@ func main() {
 				b, err := json.MarshalIndent(report, "", "  ")
 				return string(b), err
 			},
-			InitWorkspaceFn: func(ctx context.Context) (string, error) {
-				report, err := agent.InitWorkspace(ctx, targetWorkspace)
+			InitWorkspaceFn: func(ctx context.Context, includeRoo bool) (string, error) {
+				report, err := agent.InitWorkspace(ctx, targetWorkspace, includeRoo)
 				if err != nil {
 					return "", err
 				}
@@ -687,7 +689,7 @@ func printCLIUsage() {
 	}{
 		{
 			title: "Core & MCP Server",
-			names: []string{"workspace", "goal", "serve-mcp", "list-tools", "mcp-phase", "init", "verify", "test-run", "coverage", "coverage-pkg", "auto-commit", "human", "vanilla"},
+			names: []string{"workspace", "goal", "serve-mcp", "list-tools", "mcp-phase", "init", "init-roo", "verify", "test-run", "coverage", "coverage-pkg", "auto-commit", "human", "vanilla"},
 		},
 		{
 			title: "Live Introspection & Visual Docs (0 LLM tokens)",
@@ -792,4 +794,3 @@ func printCLIUsage() {
 	fmt.Fprintln(out, "  gojig -human -workspace sandboxes/01_task_service -goal \"Add Priority field to Task\"")
 	fmt.Fprintln(out, "  gojig -ab-summary traces.jsonl")
 }
-
