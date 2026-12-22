@@ -31,6 +31,17 @@ func inferPhaseFromIntent(intent string) string {
 		strings.Contains(low, "discover") ||
 		strings.Contains(low, "package"):
 		return "design"
+	case strings.Contains(low, "stdlib") ||
+		strings.Contains(low, "learn") ||
+		strings.Contains(low, "aprend") ||
+		strings.Contains(low, "explor") ||
+		strings.Contains(low, "goroot") ||
+		strings.Contains(low, "shutdown") ||
+		strings.Contains(low, "entender") ||
+		strings.Contains(low, "estudi") ||
+		strings.Contains(low, "core de go") ||
+		strings.Contains(low, "graceful"):
+		return "learning"
 	case strings.Contains(low, "all") || strings.Contains(low, "todas"):
 		return "all"
 	default:
@@ -62,6 +73,11 @@ func formatPhaseActivation(phase string) string {
 func formatNaturalGuide(intent, phase string) string {
 	var playbook, nextStep string
 	switch phase {
+	case "learning":
+		playbook = "1) Call go_learn_stdlib(pkg, symbol, depth) to inspect the real call hierarchy in GOROOT/src.\n" +
+			"2) Review the returned Mermaid flowchart and click file:// links to read the idiomatic Go source.\n" +
+			"3) Drill deeper into any interesting node before switching back to 'design' or 'build'."
+		nextStep = "Call go_learn_stdlib (e.g. pkg='net/http', symbol='Server.Shutdown', depth=2) to map the Go stdlib path."
 	case "design":
 		playbook = "1) Read openapi.yaml / asyncapi.yaml / sql/schema.sql first.\n" +
 			"2) Run go_generate_contracts(enforce_rules=true) and go_audit_contracts (0 tokens).\n" +
@@ -90,6 +106,8 @@ func formatNaturalGuide(intent, phase string) string {
 
 func buildPromptTemplate(name string) string {
 	switch name {
+	case "gojig_learn":
+		return "Activa la fase de aprendizaje llamando a go_set_phase con phase='learning'.\n1) Para conceptos del lenguaje o cuando no sepas el paquete (channels, goroutines, graceful shutdown...), llama primero a go_search_stdlib(query='...').\n2) Si buscas librerías externas, usa go_discover_package o go_inspect_package.\n3) Con el pkg y symbol encontrados (o con una ruta local de proyecto como './internal/agent'), llama a go_learn_stdlib(pkg='...', symbol='...', depth=2, direction='down'|'up'|'both') para obtener el diagrama Mermaid y los enlaces.\n4) En tu respuesta final, incluye SIEMPRE tal cual el bloque Mermaid y la lista completa de enlaces vscode:// que devuelve la tool (no los omitas ni los resumas)."
 	case "gojig_design":
 		return "Activa la fase de diseño llamando a go_set_phase con phase='design'. Lee primero openapi.yaml, asyncapi.yaml, sql/schema.sql y .clef/*.go, ejecuta go_audit_contracts y diseña la capa domain/ pura (tipos del contrato e interfaces de puertos, sin net/http ni database/sql)."
 	case "gojig_build":

@@ -570,6 +570,15 @@ func main() {
 				b, err := json.MarshalIndent(report, "", "  ")
 				return string(b), err
 			},
+			LearnStdlibFn: func(ctx context.Context, pkg, symbol string, depth int, direction string) (string, error) {
+				return agent.LearnStdlib(pkg, symbol, depth, direction)
+			},
+			SearchStdlibFn: func(ctx context.Context, query string, limit int, repo string) (string, error) {
+				if strings.TrimSpace(repo) != "" {
+					return agent.SearchRepo(repo, query, limit)
+				}
+				return agent.SearchStdlib(query, limit)
+			},
 			DocAutoFn: func(ctx context.Context, outDir, moduleName string) (string, error) {
 				if outDir == "" {
 					outDir = docOutFlag

@@ -73,6 +73,8 @@ type WorkflowHandlers struct {
 	GenerateContractsFn func(ctx context.Context, enforceRules bool) (string, error)
 	InitWorkspaceFn     func(ctx context.Context, includeRoo bool) (string, error)
 	PreparePRFn         func(ctx context.Context, title string) (string, error)
+	LearnStdlibFn       func(ctx context.Context, pkg, symbol string, depth int, direction string) (string, error)
+	SearchStdlibFn      func(ctx context.Context, query string, limit int, repo string) (string, error)
 }
 
 type Server struct {
@@ -86,6 +88,8 @@ type Server struct {
 
 func normalizePhase(p string) string {
 	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "learning", "learn", "stdlib":
+		return "learning"
 	case "design", "contracts", "discover":
 		return "design"
 	case "build", "implement", "verify", "code", "test":
@@ -99,6 +103,15 @@ func normalizePhase(p string) string {
 
 func phaseToolAllowlist(phase string) map[string]bool {
 	switch normalizePhase(phase) {
+	case "learning":
+		return map[string]bool{
+			"go_guide":            true,
+			"go_set_phase":        true,
+			"go_search_stdlib":    true,
+			"go_learn_stdlib":     true,
+			"go_discover_package": true,
+			"go_inspect_package":  true,
+		}
 	case "design":
 		return map[string]bool{
 			"go_guide":              true,
@@ -300,6 +313,10 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 
 	case "prompts/list":
 		prompts := []map[string]interface{}{
+			{
+				"name":        "gojig_learn",
+				"description": "Fase 0 (Aprendizaje): activa solo las tools de exploración (go_learn_stdlib, go_discover_package, go_inspect_package) y guía cómo mostrar Mermaid y enlaces vscode://.",
+			},
 			{
 				"name":        "gojig_design",
 				"description": "Fase 1 (Diseño & Contratos): activa solo las tools de diseño/contratos para ahorrar contexto y diseñar desde OpenAPI/AsyncAPI/SQL.",
@@ -738,15 +755,64 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				},
 			},
 			{
+				"name":        "go_search_stdlib",
+				"description": "[Learning: Read-Only, 0 Tokens] Fast BM25 search over core Go stdlib packages (including unexported runtime/ helpers like makechan/chansend/newproc) OR over a cached GitHub learning repo (when 'repo' is set, clones --depth 1 to ~/.cache/gojig/repos). Returns clickable vscode://file links and a NEXT_STEP for go_learn_stdlib.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"query": map[string]interface{}{
+							"type":        "string",
+							"description": "Concept or keyword to search (e.g. 'channels', 'goroutines', 'graceful shutdown').",
+						},
+						"repo": map[string]interface{}{
+							"type":        "string",
+							"description": "Optional GitHub repo to search instead of stdlib (e.g. 'quii/learn-go-with-tests' or 'https://github.com/quii/learn-go-with-tests'). Cached locally with --depth 1.",
+						},
+						"limit": map[string]interface{}{
+							"type":        "integer",
+							"description": "Maximum number of results (default 10, max 25).",
+						},
+					},
+					"required": []string{"query"},
+				},
+			},
+			{
+				"name":        "go_learn_stdlib",
+				"description": "[Learning: Read-Only, 0 Tokens] Parses a Go standard library package from GOROOT/src using go/ast and returns a compact Mermaid call-hierarchy diagram plus clickable file:// links.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"pkg": map[string]interface{}{
+							"type":        "string",
+							"description": "Go stdlib package path (e.g. 'net/http', 'context', 'io').",
+						},
+						"symbol": map[string]interface{}{
+							"type":        "string",
+							"description": "Entry-point function or method (e.g. 'Server.Shutdown' or 'WithCancel').",
+						},
+						"depth": map[string]interface{}{
+							"type":        "integer",
+							"description": "BFS call-graph depth (default 2, max 3).",
+						},
+						"direction": map[string]interface{}{
+							"type":        "string",
+							"enum":        []string{"down", "up", "both"},
+							"description": "Traversal direction: 'down' (callees, default), 'up' (callers), or 'both'.",
+						},
+					},
+					"required": []string{"pkg"},
+				},
+			},
+			{
 				"name":        "go_set_phase",
-				"description": "[Dynamic Context Router] Switches the active MCP tool phase ('design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed so small local LLMs load only ~5-6 schemas instead of 21 (~70% schema token savings).",
+				"description": "[Dynamic Context Router] Switches the active MCP tool phase ('learning', 'design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed so small local LLMs load only ~5-6 schemas instead of 21 (~70% schema token savings).",
 				"inputSchema": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
 						"phase": map[string]interface{}{
 							"type":        "string",
-							"enum":        []string{"design", "build", "delivery", "all"},
-							"description": "Target development phase: 'design' (contracts/discovery), 'build' (verify/debug/rules), 'delivery' (docs/PR), or 'all'.",
+							"enum":        []string{"learning", "design", "build", "delivery", "all"},
+							"description": "Target development phase: 'learning' (stdlib AST/Mermaid), 'design' (contracts/discovery), 'build' (verify/debug/rules), 'delivery' (docs/PR), or 'all'.",
 						},
 					},
 					"required": []string{"phase"},
@@ -1040,6 +1106,33 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			} else {
 				title, _ := params.Arguments["title"].(string)
 				output, err = s.handlers.PreparePRFn(toolCtx, title)
+			}
+
+		case "go_search_stdlib":
+			if s.handlers.SearchStdlibFn == nil {
+				err = fmt.Errorf("go_search_stdlib handler not configured")
+			} else {
+				query, _ := params.Arguments["query"].(string)
+				repo, _ := params.Arguments["repo"].(string)
+				limit := 10
+				if l, ok := params.Arguments["limit"].(float64); ok && l > 0 {
+					limit = int(l)
+				}
+				output, err = s.handlers.SearchStdlibFn(toolCtx, query, limit, repo)
+			}
+
+		case "go_learn_stdlib":
+			if s.handlers.LearnStdlibFn == nil {
+				err = fmt.Errorf("go_learn_stdlib handler not configured")
+			} else {
+				pkg, _ := params.Arguments["pkg"].(string)
+				symbol, _ := params.Arguments["symbol"].(string)
+				direction, _ := params.Arguments["direction"].(string)
+				depth := 2
+				if d, ok := params.Arguments["depth"].(float64); ok && d > 0 {
+					depth = int(d)
+				}
+				output, err = s.handlers.LearnStdlibFn(toolCtx, pkg, symbol, depth, direction)
 			}
 
 		case "go_set_phase":

@@ -95,8 +95,8 @@ func TestDynamicMCPPhasesReduceSchemaFootprint(t *testing.T) {
 	// 4. prompts/list and prompts/get return phase slash prompts
 	plist := srv.handleRequest(context.Background(), RPCRequest{JSONRPC: "2.0", ID: 5, Method: "prompts/list"})
 	prompts := plist.Result.(map[string]interface{})["prompts"].([]map[string]interface{})
-	if len(prompts) != 4 {
-		t.Fatalf("expected 4 MCP prompts, got %d", len(prompts))
+	if len(prompts) != 5 {
+		t.Fatalf("expected 5 MCP prompts, got %d", len(prompts))
 	}
 	pget := srv.handleRequest(context.Background(), RPCRequest{
 		JSONRPC: "2.0", ID: 6, Method: "prompts/get",
