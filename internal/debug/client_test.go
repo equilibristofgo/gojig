@@ -2,12 +2,16 @@ package debug
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestCaptureTestSnapshotLive(t *testing.T) {
+	if _, err := exec.LookPath("dlv"); err != nil {
+		t.Skip("dlv not installed in PATH")
+	}
 	targetDir, err := filepath.Abs("../../sandboxes/01_task_service")
 	if err != nil {
 		t.Fatalf("failed to get abs path: %v", err)

@@ -58,7 +58,7 @@ func RunShortFuzz(ctx context.Context, targetDir, fuzzTarget string, duration ti
 		duration = 2 * time.Second
 	}
 
-	cmdCtx, cancel := context.WithTimeout(ctx, duration+8*time.Second)
+	cmdCtx, cancel := context.WithTimeout(ctx, duration+30*time.Second)
 	defer cancel()
 
 	fuzzTimeArg := fmt.Sprintf("-fuzztime=%v", duration)

@@ -3,12 +3,16 @@ package agent
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestExecuteDeterministicRename(t *testing.T) {
+	if _, err := exec.LookPath("gopls"); err != nil {
+		t.Skip("gopls not installed in PATH")
+	}
 	tempDir, err := os.MkdirTemp("", "rename_test_*")
 	if err != nil {
 		t.Fatal(err)
