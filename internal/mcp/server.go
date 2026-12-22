@@ -74,7 +74,8 @@ type WorkflowHandlers struct {
 	InitWorkspaceFn     func(ctx context.Context, includeRoo bool) (string, error)
 	PreparePRFn         func(ctx context.Context, title string) (string, error)
 	LearnStdlibFn       func(ctx context.Context, pkg, symbol string, depth int, direction string) (string, error)
-	SearchStdlibFn      func(ctx context.Context, query string, limit int, repo string) (string, error)
+	SearchStdlibFn      func(ctx context.Context, query string, limit int) (string, error)
+	SearchRepoFn        func(ctx context.Context, repo, query string, limit int) (string, error)
 }
 
 type Server struct {
@@ -108,6 +109,7 @@ func phaseToolAllowlist(phase string) map[string]bool {
 			"go_guide":            true,
 			"go_set_phase":        true,
 			"go_search_stdlib":    true,
+			"go_search_repo":      true,
 			"go_learn_stdlib":     true,
 			"go_discover_package": true,
 			"go_inspect_package":  true,
@@ -756,17 +758,13 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			},
 			{
 				"name":        "go_search_stdlib",
-				"description": "[Learning: Read-Only, 0 Tokens] Fast BM25 search over core Go stdlib packages (including unexported runtime/ helpers like makechan/chansend/newproc) OR over a cached GitHub learning repo (when 'repo' is set, clones --depth 1 to ~/.cache/gojig/repos). Returns clickable vscode://file links and a NEXT_STEP for go_learn_stdlib.",
+				"description": "[Learning: Read-Only, 0 Tokens] Fast BM25 search over core Go stdlib packages (including unexported runtime/ helpers like makechan/chansend/newproc). Returns clickable vscode://file links and a NEXT_STEP for go_learn_stdlib.",
 				"inputSchema": map[string]interface{}{
 					"type": "object",
 					"properties": map[string]interface{}{
 						"query": map[string]interface{}{
 							"type":        "string",
-							"description": "Concept or keyword to search (e.g. 'channels', 'goroutines', 'graceful shutdown').",
-						},
-						"repo": map[string]interface{}{
-							"type":        "string",
-							"description": "Optional GitHub repo to search instead of stdlib (e.g. 'quii/learn-go-with-tests' or 'https://github.com/quii/learn-go-with-tests'). Cached locally with --depth 1.",
+							"description": "Concept or keyword to search in Go stdlib (e.g. 'channels', 'goroutines', 'graceful shutdown').",
 						},
 						"limit": map[string]interface{}{
 							"type":        "integer",
@@ -774,6 +772,28 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 						},
 					},
 					"required": []string{"query"},
+				},
+			},
+			{
+				"name":        "go_search_repo",
+				"description": "[Learning: Read-Only, 0 Tokens] Clones a GitHub repo (--depth 1) into ~/.cache/gojig/repos and runs fast BM25 search across its .go (including *_test.go) and .md files. Returns clickable vscode://file links and a NEXT_STEP for go_learn_stdlib.",
+				"inputSchema": map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"repo": map[string]interface{}{
+							"type":        "string",
+							"description": "GitHub repository (e.g. 'quii/learn-go-with-tests' or 'https://github.com/quii/learn-go-with-tests').",
+						},
+						"query": map[string]interface{}{
+							"type":        "string",
+							"description": "Concept or keyword to search inside the repo (e.g. 'channels', 'concurrency', 'waitgroup').",
+						},
+						"limit": map[string]interface{}{
+							"type":        "integer",
+							"description": "Maximum number of results (default 10, max 25).",
+						},
+					},
+					"required": []string{"repo", "query"},
 				},
 			},
 			{
@@ -1113,12 +1133,24 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 				err = fmt.Errorf("go_search_stdlib handler not configured")
 			} else {
 				query, _ := params.Arguments["query"].(string)
-				repo, _ := params.Arguments["repo"].(string)
 				limit := 10
 				if l, ok := params.Arguments["limit"].(float64); ok && l > 0 {
 					limit = int(l)
 				}
-				output, err = s.handlers.SearchStdlibFn(toolCtx, query, limit, repo)
+				output, err = s.handlers.SearchStdlibFn(toolCtx, query, limit)
+			}
+
+		case "go_search_repo":
+			if s.handlers.SearchRepoFn == nil {
+				err = fmt.Errorf("go_search_repo handler not configured")
+			} else {
+				repo, _ := params.Arguments["repo"].(string)
+				query, _ := params.Arguments["query"].(string)
+				limit := 10
+				if l, ok := params.Arguments["limit"].(float64); ok && l > 0 {
+					limit = int(l)
+				}
+				output, err = s.handlers.SearchRepoFn(toolCtx, repo, query, limit)
 			}
 
 		case "go_learn_stdlib":

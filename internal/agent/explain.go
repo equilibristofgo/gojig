@@ -813,6 +813,7 @@ func DefaultToolCatalog() []ToolCatalogEntry {
 		{Name: "go_prepare_pr", Category: "Delivery", Purpose: "Verifies go vet, go test -race, secret scan, and living-docs freshness to draft an evidence-backed Pull Request with mandatory human sign-off."},
 		{Name: "go_learn_stdlib", Category: "Learning", Purpose: "Parses a Go standard library package from GOROOT/src using go/ast and returns a compact Mermaid call-hierarchy diagram plus clickable file:// links."},
 		{Name: "go_search_stdlib", Category: "Learning", Purpose: "Fast 0-token BM25 search over core Go stdlib packages (including unexported runtime/ helpers) to find entry points for go_learn_stdlib."},
+		{Name: "go_search_repo", Category: "Learning", Purpose: "Shallow-clones a GitHub repo (--depth 1) into ~/.cache/gojig/repos and runs 0-token BM25 search over its .go and .md files."},
 		{Name: "go_set_phase", Category: "Context Router", Purpose: "Switches active MCP tool phase ('design', 'build', 'delivery', 'all') and emits notifications/tools/list_changed to cut schema token overhead by ~65% on local 12 GB VRAM models."},
 		{Name: "go_guide", Category: "Context Router", Purpose: "Natural-language 0-token router: describe your goal in plain Spanish/English, automatically activates the optimal MCP phase, and returns playbook + HATEOAS NEXT_STEP."},
 	}

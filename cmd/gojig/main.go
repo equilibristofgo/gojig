@@ -573,11 +573,11 @@ func main() {
 			LearnStdlibFn: func(ctx context.Context, pkg, symbol string, depth int, direction string) (string, error) {
 				return agent.LearnStdlib(pkg, symbol, depth, direction)
 			},
-			SearchStdlibFn: func(ctx context.Context, query string, limit int, repo string) (string, error) {
-				if strings.TrimSpace(repo) != "" {
-					return agent.SearchRepo(repo, query, limit)
-				}
+			SearchStdlibFn: func(ctx context.Context, query string, limit int) (string, error) {
 				return agent.SearchStdlib(query, limit)
+			},
+			SearchRepoFn: func(ctx context.Context, repo, query string, limit int) (string, error) {
+				return agent.SearchRepo(repo, query, limit)
 			},
 			DocAutoFn: func(ctx context.Context, outDir, moduleName string) (string, error) {
 				if outDir == "" {
