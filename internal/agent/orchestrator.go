@@ -1749,11 +1749,21 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 		return true
 	}
 
-	// Build all non-ignored packages using `go test -run=^$` (compiles both main and test packages
+	filter := mcp.GetVerifyFilter(ctx)
+	pkgPattern := filter.Pkg
+	if pkgPattern == "" {
+		pkgPattern = strings.TrimSpace(os.Getenv("GOJIG_TEST_PKG"))
+	}
+	buildPattern := pkgPattern
+	if buildPattern == "" {
+		buildPattern = "./..."
+	}
+
+	// Build scoped (or all non-ignored) packages using `go test -run=^$` (compiles both main and test packages
 	// without writing any compiled binaries into the working tree).
-	verifyPkgs := listWorkspacePackages(ctx, o.workspaceDir, "./...", false)
+	verifyPkgs := listWorkspacePackages(ctx, o.workspaceDir, buildPattern, false)
 	if len(verifyPkgs) == 0 {
-		verifyPkgs = []string{"./..."}
+		verifyPkgs = []string{buildPattern}
 	}
 	buildArgs := append([]string{"test", "-run=^$"}, verifyPkgs...)
 	if !runStep("go build", "go", buildArgs...) {
@@ -1838,11 +1848,6 @@ func (o *Orchestrator) verifyWorkspaceDeterministic(ctx context.Context) (bool, 
 		if d, err := time.ParseDuration(rawIdle); err == nil && d > 0 {
 			idleTimeout = d
 		}
-	}
-	filter := mcp.GetVerifyFilter(ctx)
-	pkgPattern := filter.Pkg
-	if pkgPattern == "" {
-		pkgPattern = strings.TrimSpace(os.Getenv("GOJIG_TEST_PKG"))
 	}
 	testPkgs := listTestPackages(ctx, o.workspaceDir, pkgPattern)
 	if len(testPkgs) == 0 {

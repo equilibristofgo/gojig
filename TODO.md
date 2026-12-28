@@ -4,17 +4,12 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ---
 
-Gestion de los timeouts (ver conversaciones de test)
-  - ya hicimos algo te timeouts en tsjig no?
+## 🔧 Pending / Next Review
 
-
-https://github.com/equilibristofgo/gojig/actions/runs/51099127672/job/157791345757
-Run gh release create "$VERSION" release-assets/* --title "$VERSION" --generate-notes --verify-tag
-failed to run git: fatal: not a git repository (or any of the parent directories): .git
-Error: Process completed with exit code 1.
-
-
-
+- [ ] **Timeout management** (review test conversations):
+  - Check existing timeout handling in `tsjig` and align `gojig` behavior.
+- [ ] **GitHub Actions: Node.js 20 deprecation warnings** (seen in `v0.2.0` run `52272638543`):
+  - Upgrade `actions/checkout`, `actions/setup-go`, `actions/upload-artifact`, and `actions/download-artifact` to versions targeting Node.js 24 when available.
 
 ## 🎯 Next Milestones (Part 2 — Production & Legacy Repositories)
 

@@ -83,6 +83,10 @@ func buildVerifyNextStep(allClean bool, failedStep, fullDiag string) string {
 			return "STATUS: PASS (0 build/vet/ruleguard errors, but some packages have [no test files])\n" +
 				"NEXT_STEP: Add unit tests with -race (happy path + error/compensation) or run go_audit_contracts before delivery."
 		}
+		if strings.Contains(fullDiag, "[no tests to run]") {
+			return "STATUS: PASS (0 build/vet/ruleguard errors, but [no tests to run] matched the filter)\n" +
+				"NEXT_STEP: Re-run go_verify_and_autofix without test_run (or verify that test functions start with Test/Example)."
+		}
 		return "STATUS: PASS (go build, go vet, ruleguard, go test -race all clean)\n" +
 			"NEXT_STEP: Run go_audit_contracts (and gremlins unleash if hardening) to complete verification."
 	}

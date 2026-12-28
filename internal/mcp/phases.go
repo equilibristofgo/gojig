@@ -61,12 +61,21 @@ func formatPhaseActivation(phase string) string {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	nextStep := "Work on 1 Go file per turn and validate with the active phase tools."
+	switch phase {
+	case "learning":
+		nextStep = "Call go_learn_stdlib / go_search_stdlib / go_search_repo directly as MCP tools (do NOT run gojig via bash)."
+	case "design":
+		nextStep = "Call go_audit_contracts or go_discover_package directly as MCP tools (do NOT run gojig via bash)."
+	case "delivery":
+		nextStep = "Call go_doc_auto (or go_doc_next_slice) directly as an MCP tool to update living docs, then go_prepare_pr. Do NOT run gojig via bash."
+	}
 	return fmt.Sprintf(
 		"STATUS: PHASE_ACTIVE (%s — %d tools exposed instead of 21, ~70%% schema token savings)\n"+
 			"ACTIVE_TOOLS: %s\n"+
 			"NOTIFICATION: Sent notifications/tools/list_changed to IDE.\n"+
-			"NEXT_STEP: Work on 1 Go file per turn and validate with the active phase tools.",
-		phase, len(names), strings.Join(names, ", "),
+			"NEXT_STEP: %s",
+		phase, len(names), strings.Join(names, ", "), nextStep,
 	)
 }
 

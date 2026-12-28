@@ -7,4 +7,5 @@ custom/
 .clef_human_prompt.md
 __pycache__/
 build/
+/gojig
 
