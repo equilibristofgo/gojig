@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ProgressReporter is a function that reports progress during long-running tool execution
@@ -891,6 +892,7 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 
 		var output string
 		var err error
+		startedAt := time.Now()
 
 		switch params.Name {
 		case "implement_go_feature":
@@ -1198,6 +1200,12 @@ func (s *Server) handleRequest(ctx context.Context, req RPCRequest) *RPCResponse
 			isError = true
 			output = fmt.Sprintf("Tool error: %v", err)
 		}
+
+		writeDiagnosticEvent("tool_call", map[string]any{
+			"tool":       params.Name,
+			"elapsed_ms": time.Since(startedAt).Milliseconds(),
+			"ok":         !isError,
+		})
 
 		toolRes := map[string]interface{}{
 			"content": []map[string]string{
