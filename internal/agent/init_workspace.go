@@ -86,10 +86,13 @@ schema: v1
 mcpServers:
   - name: gojig
     command: %s
+    connectionTimeout: 300000
     args:
       - "-serve-mcp"
       - "-workspace"
       - %s
+      - "-mcp-phase"
+      - "build"
 `, commandYAML, workspaceYAML)
 		if err := os.WriteFile(continueAbs, []byte(config), 0o644); err != nil {
 			return rep, fmt.Errorf("write Continue MCP config: %w", err)

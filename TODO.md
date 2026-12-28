@@ -4,6 +4,18 @@ This document tracks implemented capabilities, design principles, and the priori
 
 ---
 
+Gestion de los timeouts (ver conversaciones de test)
+  - ya hicimos algo te timeouts en tsjig no?
+
+
+https://github.com/equilibristofgo/gojig/actions/runs/51099127672/job/157791345757
+Run gh release create "$VERSION" release-assets/* --title "$VERSION" --generate-notes --verify-tag
+failed to run git: fatal: not a git repository (or any of the parent directories): .git
+Error: Process completed with exit code 1.
+
+
+
+
 ## 🎯 Next Milestones (Part 2 — Production & Legacy Repositories)
 
 - [x] **Embedded Community Linter Baseline (`golangci-lint` v2)**:

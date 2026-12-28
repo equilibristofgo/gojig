@@ -270,3 +270,21 @@ go test -v ./internal/...
 * **[Project History & Architecture Evolution](HISTORY.md)** — How `gojig` evolved from a 12 GB VRAM PoC into a portable deterministic Agent Harness.
 * **[Roadmap & Backlog](TODO.md)** — Completed milestones and upcoming features.
 * **[Automated Demo Clip Recorder](docs/RECORDER_CLI.md)** — Headless 1080p clip recording with VS Code Web + Playwright.
+
+## Continue Timeouts & Tool Policies (Auto-Approve)
+
+The generated `.continue/mcpServers/gojig.yaml` config sets `connectionTimeout: 300000` (300 s) so slow local LLMs or long `go` commands do not time out prematurely.
+
+To auto-approve MCP tools without clicking *Continue* on every call, configure `~/.continue/permissions.yaml`:
+
+```yaml
+allow:
+  - mcp__gojig__*
+  - mcp__rustjig__*
+  - mcp__tsjig__*
+ask:
+  - Bash
+exclude: []
+```
+
+Changes to `~/.continue/permissions.yaml` take effect on the next Continue session. You can also toggle policies from the Continue **tools icon** in the chat bar.
